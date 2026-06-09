@@ -1,0 +1,99 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class PlaceTrap : MonoBehaviour
+{
+    //TODO: Find a way to access some of these variables without using the inspector
+    //Use scriptable objects for traps if each trap requires holding more information than just build times
+    [SerializeField] Transform placePoint;
+    [SerializeField] GameObject[] traps = new GameObject[3];
+    int currentTrapIndex;
+
+    [SerializeField] LayerMask walls;
+    [SerializeField] LayerMask trapsLayer;
+
+    PlayerMovement pm;
+
+    //Player input
+    bool placeInput;
+    bool changeTrapInput;
+
+    //Build time
+    [SerializeField] Image buildMeter;
+    [SerializeField] float[] buildTimes = new float[3];
+    float buildTimer;
+
+    private void Start()
+    {
+        GameManager.Instance.OnGameStateChange += DisableInput;
+
+        pm = GetComponent<PlayerMovement>();
+        currentTrapIndex = 0;
+    }
+
+    private void OnDestroy()
+    {
+        GameManager.Instance.OnGameStateChange -= DisableInput;
+    }
+
+    private void Update()
+    {
+        placeInput = Input.GetKey(KeyCode.Space);
+
+        if (!pm.isMoving)
+        {
+            if (placeInput)
+            {
+                if (!Physics2D.OverlapCircle(placePoint.position, 0.2f, walls) && !Physics2D.OverlapCircle(placePoint.position, 0.2f, trapsLayer))
+                {
+                    if (buildTimer < 0)
+                    {
+                        buildTimer = 0;
+                    } else if (buildTimer >= 0)
+                    {
+                        buildTimer += Time.deltaTime;
+                    }
+
+                    if (buildTimer >= buildTimes[currentTrapIndex])
+                    {
+                        Instantiate(traps[currentTrapIndex], placePoint.position, Quaternion.identity);
+                        buildTimer = 0;
+                    }
+                }                   
+            }           
+        }
+
+        //Reset build meter if space is not held
+        if (!placeInput)
+        {
+            buildTimer = 0;
+        }
+
+        //Build meter UI
+        if (buildTimer > 0)
+        {
+            ShowBuildMeter();
+        } else
+        {
+            buildMeter.enabled = false;
+        }
+    }
+
+    private void DisableInput(GameState state)
+    {
+        if (state == GameState.Lose || state == GameState.Win)
+        {
+            this.enabled = false;
+            pm.enabled = false;
+        }       
+    }
+
+    private void ShowBuildMeter()
+    {
+        buildMeter.rectTransform.position = placePoint.position;
+        buildMeter.enabled = true;
+        buildMeter.fillAmount = buildTimer / buildTimes[currentTrapIndex];
+    }
+}

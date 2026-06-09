@@ -5,8 +5,9 @@ using UnityEngine;
 
 public class BasicEnemyChase : MonoBehaviour
 {
+    //THIS SCRIPT IS CURRENTLY NOT IN USE, USING "BasicEnemyChaseV2" instead.
+
     [SerializeField] BasicEnemy brain;
-    //DjikstrasPathfinding pf;
     float speed;
     Transform movePoint;
 
@@ -21,7 +22,6 @@ public class BasicEnemyChase : MonoBehaviour
 
     private void OnEnable()
     {
-        //pf = brain.pf;
         speed = brain.speed;
         movePoint = brain.movePoint;
 
@@ -34,12 +34,7 @@ public class BasicEnemyChase : MonoBehaviour
         if (recalcPath)
         {
             playerTargetPos = brain.playerPosCoords;
-            pathToPlayer = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, playerTargetPos);
-            /*if (pathToPlayer != null)
-            {
-                string allContents = string.Join(", ", pathToPlayer);
-                Debug.Log(allContents);
-            }*/
+            pathToPlayer = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, playerTargetPos);            
 
             if (pathToPlayer != null) 
             {
@@ -78,7 +73,6 @@ public class BasicEnemyChase : MonoBehaviour
 
     private void FollowPath(List<Vector2?> path)
     {
-        //transform.position = Vector3.MoveTowards(transform.position, movePoint.position, speed * Time.deltaTime);
 
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
         {
@@ -104,11 +98,5 @@ public class BasicEnemyChase : MonoBehaviour
                 //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
             }
         }
-    }
-
-    public void DetectTrap()
-    {
-        Debug.Log("TRAP DETECTED! GENERATING NEW PATH:");
-        recalcPath = true;
     }
 }

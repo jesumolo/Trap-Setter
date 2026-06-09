@@ -31,9 +31,6 @@ public class PlayerMovement : MonoBehaviour
     //Collision
     [SerializeField] LayerMask walls;
 
-    //Alert enemy when the player turns
-    public event Action<Direction> OnDirChange;
-
     private void Awake()
     {
         player = gameObject;
@@ -51,9 +48,6 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        //if (isMoving)
-            //Debug.Log(anim.GetCurrentAnimatorStateInfo(0).normalizedTime);
-
         //Store input
         input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
 
@@ -134,7 +128,6 @@ public class PlayerMovement : MonoBehaviour
         anim.SetFloat("x", placePoint.localPosition.x);
         anim.SetFloat("y", placePoint.localPosition.y);
     }
-
 }
 
 public enum Direction

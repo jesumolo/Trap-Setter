@@ -6,24 +6,21 @@ using UnityEngine;
 
 public class BasicEnemy : MonoBehaviour
 {
-    //State Scripts
+    //Component Scripts
     BasicEnemyRoam roam;
-    //BasicEnemyRecoverToPath rtp;
     BasicEnemyChaseV2 chase;
     LineOfSight los;
 
     //State controller
-    public enum State { Roam, Idle, Chase };
+    public enum State { Roam, Idle, Chase };    //Idle state is only activated after the game ends (lose/win)
     public State currentState;
     bool stateComplete;
 
     //References needed for all states
-    //public DjikstrasPathfinding pf;
     public float speed;
     public Transform movePoint;
 
-
-    //Object's grid position
+    //This object's grid position
     public Vector2 currentPosCoords;
 
     //Player data (Chase state)
@@ -31,19 +28,21 @@ public class BasicEnemy : MonoBehaviour
 
     void Start()
     {
-        //Subscribe to events
-        GameManager.Instance.OnGameStateChange += OnPlayerLose;
-
-        //pf = GetComponent<DjikstrasPathfinding>();
         movePoint.parent = null;
 
-        //State scripts
+        //Component scripts
         roam = GetComponent<BasicEnemyRoam>();
         chase = GetComponent<BasicEnemyChaseV2>();
         los = GetComponent<LineOfSight>();
 
         //Start state
         UpdateState(State.Roam);
+    }
+
+    private void OnEnable()
+    {
+        //Subscribe to events
+        GameManager.Instance.OnGameStateChange += OnPlayerLose;
     }
 
     private void OnDestroy()
@@ -71,7 +70,6 @@ public class BasicEnemy : MonoBehaviour
     void UpdateState(State state)
     {
         roam.enabled = false;
-        //rtp.enabled = false;
         chase.enabled = false;
 
         currentState = state;
@@ -83,7 +81,6 @@ public class BasicEnemy : MonoBehaviour
                 break;
             case State.Idle:
                 los.enabled = false;
-                //UpdateIdle();
                 break;
             case State.Chase:
                 chase.enabled = true;
@@ -96,19 +93,16 @@ public class BasicEnemy : MonoBehaviour
     public void RequestRoamState()
     {
         UpdateState(State.Roam);
-        //Debug.Log("State changed to roam.");
     }
     public void RequestChaseState()
     {
         UpdateState(State.Chase);
-        //Debug.Log("State changed to chase.");
     }
 
     private void OnTriggerEnter2D(Collider2D other) //Kill player on contact / Lose game
     {
         if (other.tag == "Player")
         {
-            //Destroy(other.gameObject);
             GameManager.Instance.UpdateGameState(GameState.Lose);            
         }
     }
@@ -118,12 +112,6 @@ public class BasicEnemy : MonoBehaviour
         if (state == GameState.Lose)
         {
             UpdateState(State.Idle);
-            //Debug.Log("State changed to idle.");
         }
-    }
-
-    void SelectState()  //This is for when the enemy sees a trap or sees the player and changes states. This function determines which state it changes to.
-    {
-
     }
 }

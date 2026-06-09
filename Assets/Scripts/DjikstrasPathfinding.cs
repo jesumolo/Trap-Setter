@@ -1,17 +1,11 @@
-//using CodeMonkey.Utils;
-//using Packages.Rider.Editor.UnitTesting;
 using System.Collections;
 using System.Collections.Generic;
-//using Unity.VisualScripting;
 using UnityEngine;
-//using static UnityEngine.RuleTile.TilingRuleOutput;
 
 public class DjikstrasPathfinding : MonoBehaviour
 {
     public static DjikstrasPathfinding Instance;
 
-    //[SerializeField] private LevelSetup level;
-    //public Grid LevelSetup.grid;
     private int xGridPos;
     private int yGridPos;
     private Vector2 startCell;
@@ -21,34 +15,10 @@ public class DjikstrasPathfinding : MonoBehaviour
     [SerializeField] private List<CellNode> closedNodes;
     [SerializeField] private List<CellNode> interestNodes;
 
-    //test
-    //CellNode testNode = new CellNode(new Vector2Int(6, 8));
-    //CellNode[] testArr = new CellNode[4];
-
     private void Awake()
     {
         Instance = this;
-    }
-
-    void Start()            //test
-    {
-        //levelGrid = LevelSetup.grid;
-        #region test
-        /*<Vector2?> testPath = FindPath(new Vector2(9, 9), new Vector2(1, 7));
-
-        foreach (Vector2? i in testPath)
-        {
-            Debug.Log(i);
-        }*/
-        #endregion test
-    }         
-
-    private void Update()   //test
-    {
-        #region test
-
-        #endregion test
-    }
+    }        
 
     public List<Vector2?> FindPath(Vector2 startCell, Vector2 goalCell)
     {
@@ -184,7 +154,6 @@ public class DjikstrasPathfinding : MonoBehaviour
                                     openNodes.Add(neighbor);
                                 }
                                 //Assign gCost and add to openNodes
-                                //Debug.Log("Cell: (" + neighbor.cell.x + ", " + neighbor.cell.y + ") - G Cost: " + neighbor.gCost);
                             }
                         }                      
                     }

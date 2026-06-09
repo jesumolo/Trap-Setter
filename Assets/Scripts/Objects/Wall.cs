@@ -25,12 +25,4 @@ public class Wall : MonoBehaviour
         }
      
     }
-
-    private void Update()
-    {
-        //levelGrid.GetCoords(transform.position, out posCoordsX, out posCoordsY);
-        //posCoords = new Vector2Int(posCoordsX, posCoordsY);
-
-        //levelGrid.SetValue(transform.position, WALLVALUE);
-    }
 }

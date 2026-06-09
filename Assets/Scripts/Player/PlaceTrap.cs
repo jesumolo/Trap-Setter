@@ -7,6 +7,7 @@ public class PlaceTrap : MonoBehaviour
 {
     //TODO: Find a way to access some of these variables without using the inspector
     //Use scriptable objects for traps if each trap requires holding more information than just build times
+
     [SerializeField] Transform placePoint;
     [SerializeField] GameObject[] traps = new GameObject[3];
     int currentTrapIndex;
@@ -27,10 +28,13 @@ public class PlaceTrap : MonoBehaviour
 
     private void Start()
     {
-        GameManager.Instance.OnGameStateChange += DisableInput;
-
         pm = GetComponent<PlayerMovement>();
         currentTrapIndex = 0;
+    }
+
+    private void OnEnable()
+    {
+        GameManager.Instance.OnGameStateChange += DisableInput;
     }
 
     private void OnDestroy()
@@ -81,6 +85,7 @@ public class PlaceTrap : MonoBehaviour
         }
     }
 
+    //Move this to a different script like a "PlayerController"?
     private void DisableInput(GameState state)
     {
         if (state == GameState.Lose || state == GameState.Win)

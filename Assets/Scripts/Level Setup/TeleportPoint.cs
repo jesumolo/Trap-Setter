@@ -4,7 +4,6 @@ using UnityEngine;
 
 public class TeleportPoint : MonoBehaviour
 {
-    //Transform playerMovePoint;
     GameObject[] movePoints;
     Transform bodyLandingPoint;
     Transform movePointLanding;
@@ -13,7 +12,6 @@ public class TeleportPoint : MonoBehaviour
     {
         bodyLandingPoint = transform.GetChild(0).GetComponent<Transform>();
         movePointLanding = transform.GetChild(1).GetComponent<Transform>();
-        //playerMovePoint = PlayerMovement.playerMovePoint.transform;
         movePoints = GameObject.FindGameObjectsWithTag("MovePoint");
     }
 

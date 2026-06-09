@@ -6,7 +6,6 @@ using UnityEngine.Windows;
 
 public class TrapHole : MonoBehaviour
 {
-    int TRAPVALUE = 1;
     int posCoordsX, posCoordsY;
     Vector2Int posCoords;
 
@@ -14,7 +13,6 @@ public class TrapHole : MonoBehaviour
 
     private void Start()
     {
-        //LevelSetup.grid.SetValue(transform.position, TRAPVALUE);
         collider = GetComponent<BoxCollider2D>();
     }
 

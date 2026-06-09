@@ -4,7 +4,6 @@ using UnityEngine;
 
 public class LineOfSight : MonoBehaviour
 {
-    Grid levelGrid;
     BasicEnemy brain;
     BasicEnemyRoam roam;
     BasicEnemyChase chase;
@@ -20,12 +19,8 @@ public class LineOfSight : MonoBehaviour
     public float lostSightTimer;
     [SerializeField] float returnToRoamTime;
 
-    bool detectTrapHole;
-    int TRAPVALUE = 1;
-
     private void Start()
     {
-        //levelGrid = GameObject.FindGameObjectWithTag("LevelManager").GetComponent<LevelSetup>().grid;
         brain = GetComponent<BasicEnemy>();
         roam = GetComponent<BasicEnemyRoam>();
         chase = GetComponent<BasicEnemyChase>();
@@ -87,7 +82,6 @@ public class LineOfSight : MonoBehaviour
         if (hit.collider != null)
         {
             canSeePlayer = hit.collider.CompareTag("Player");
-            //detectTrapHole = hit.collider.CompareTag("TrapHole");
 
             if (brain.currentState == BasicEnemy.State.Chase)
                 Debug.Log(hit.collider.name);
@@ -108,10 +102,8 @@ public class LineOfSight : MonoBehaviour
                 {
                     //Debug.Log("Lost sight of player");
                     lostSightOfPlayer = true;
-                }
-                
+                }                
             }
-        }
-        
+        }       
     }
 }

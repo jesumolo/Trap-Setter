@@ -39,7 +39,6 @@ public class Grid
         Debug.DrawLine(GetWorldPos(0, h), GetWorldPos(w, h), Color.white, 100f);   //Draw horizontal line on the top
         Debug.DrawLine(GetWorldPos(w, 0), GetWorldPos(w, h), Color.white, 100f);   //Draw horizontal line on the top
 
-        //SetValue(2, 10, 111);
     }
 
     public Vector3 GetWorldPos(int x, int y)

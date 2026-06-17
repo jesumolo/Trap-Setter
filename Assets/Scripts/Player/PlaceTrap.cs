@@ -28,13 +28,11 @@ public class PlaceTrap : MonoBehaviour
 
     private void Start()
     {
+        //Subscribe to Events
+        GameManager.Instance.OnGameStateChange += DisableInput;
+
         pm = GetComponent<PlayerMovement>();
         currentTrapIndex = 0;
-    }
-
-    private void OnEnable()
-    {
-        GameManager.Instance.OnGameStateChange += DisableInput;
     }
 
     private void OnDestroy()

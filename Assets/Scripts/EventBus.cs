@@ -39,5 +39,6 @@ public static class EventBus
 
 public enum EventType
 {
-    PlayerChangeDir
+    PlayerChangeDir,
+    LostSightOfPlayer
 }

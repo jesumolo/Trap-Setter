@@ -23,7 +23,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] Transform placePoint;
     Direction oldDir;
     public Direction currentDir;
-    float moveDelay = 0.1f;
+    [SerializeField] float moveDelay;
     float moveDelayTimer = 0f;
 
     public bool isMoving;
@@ -95,6 +95,8 @@ public class PlayerMovement : MonoBehaviour
                 moveDelayTimer = moveDelay;
                 //Alert other scripts that the player changed directions
                 EventBus.Raise(EventType.PlayerChangeDir);
+                LevelSetup.grid.GetCoords(player.transform.position, out int playerCoordsX, out int playerCoordsY);
+                //Debug.Log("Player turned: (Pos: (" + playerCoordsX + ", " + playerCoordsY + "), Dir: " + PlayerMovement.player.GetComponent<PlayerMovement>().currentDir.ToString());
             }
 
             if (moveDelayTimer > 0f)

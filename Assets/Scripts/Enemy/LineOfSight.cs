@@ -5,13 +5,15 @@ using UnityEngine;
 public class LineOfSight : MonoBehaviour
 {
     BasicEnemy brain;
-    BasicEnemyRoam roam;
-    BasicEnemyChase chase;
 
     [SerializeField] Transform origin;
     [SerializeField] Transform movePoint;
     Vector2 vectorDir;
     public Direction facingDir;
+
+    //Player info (Store while visible)
+    public Vector2 playerLastPos;
+    public Direction playerLastDir;
 
     [SerializeField] LayerMask visibleLayers;
     public bool canSeePlayer;
@@ -21,10 +23,7 @@ public class LineOfSight : MonoBehaviour
 
     private void Start()
     {
-        brain = GetComponent<BasicEnemy>();
-        roam = GetComponent<BasicEnemyRoam>();
-        chase = GetComponent<BasicEnemyChase>();
-        
+        brain = GetComponent<BasicEnemy>();      
     }
 
     private void Update()
@@ -61,6 +60,11 @@ public class LineOfSight : MonoBehaviour
 
         #endregion
 
+        if (brain.currentState == BasicEnemy.State.Roam)
+        {
+            lostSightTimer = 0;
+        }
+
         if (lostSightOfPlayer && brain.currentState == BasicEnemy.State.Chase)
         {
             lostSightTimer += Time.deltaTime;
@@ -83,8 +87,8 @@ public class LineOfSight : MonoBehaviour
         {
             canSeePlayer = hit.collider.CompareTag("Player");
 
-            if (brain.currentState == BasicEnemy.State.Chase)
-                Debug.Log(hit.collider.name);
+            //if (brain.currentState == BasicEnemy.State.Chase)
+                //Debug.Log(hit.collider.name);
 
             if (canSeePlayer)
             {
@@ -93,6 +97,8 @@ public class LineOfSight : MonoBehaviour
                     brain.RequestChaseState();
                 lostSightOfPlayer = false;
                 lostSightTimer = 0;
+                playerLastPos = PlayerMovement.player.transform.position;
+                playerLastDir = PlayerMovement.player.GetComponent<PlayerMovement>().currentDir;
                 //Debug.Log("Spotted player");
 
             } else
@@ -102,6 +108,8 @@ public class LineOfSight : MonoBehaviour
                 {
                     //Debug.Log("Lost sight of player");
                     lostSightOfPlayer = true;
+                    //Alert other scripts that player is out of sight
+                    EventBus.Raise(EventType.LostSightOfPlayer);
                 }                
             }
         }       

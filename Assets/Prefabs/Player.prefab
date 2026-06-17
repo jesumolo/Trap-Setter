@@ -184,6 +184,7 @@ MonoBehaviour:
   movePoint: {fileID: 1892754515992767368}
   placePoint: {fileID: 1892754516064614615}
   currentDir: 0
+  moveDelay: 0.06
   isMoving: 0
   walls:
     serializedVersion: 2
@@ -208,6 +209,10 @@ MonoBehaviour:
   walls:
     serializedVersion: 2
     m_Bits: 64
+  trapsLayer:
+    serializedVersion: 2
+    m_Bits: 0
+  buildMeter: {fileID: 0}
   buildTimes:
   - 3
   - 3

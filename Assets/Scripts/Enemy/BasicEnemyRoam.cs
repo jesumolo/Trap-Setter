@@ -17,7 +17,7 @@ public class BasicEnemyRoam : MonoBehaviour
     int currentTargetIndex = 1;
 
     //FollowPath()
-    int pathPointTargetIndex = 0;
+    //int pathPointTargetIndex = 0;
 
     //Recalculate Path
     bool recalcPath = false;
@@ -38,7 +38,7 @@ public class BasicEnemyRoam : MonoBehaviour
         {
             targetPoint = roamPathPoints[currentTargetIndex];
             pathToTarget = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, targetPoint);
-            pathPointTargetIndex = 0;
+            brain.pathPointTargetIndex = 0;
             recalcPath = false;
         }
 
@@ -49,7 +49,7 @@ public class BasicEnemyRoam : MonoBehaviour
             return;
         }
 
-        FollowPath(pathToTarget); //Follows path to target point
+        brain.FollowPath(pathToTarget); //Follows path to target point
 
         Vector2 tpCoords = LevelSetup.grid.GetWorldPos((int)targetPoint.x, (int)targetPoint.y);
         Vector2 tpWorldPos = new Vector2(tpCoords.x + LevelSetup.grid.cellSize / 2, tpCoords.y + LevelSetup.grid.cellSize / 2);
@@ -71,7 +71,7 @@ public class BasicEnemyRoam : MonoBehaviour
 
     }
 
-    private void FollowPath(List<Vector2?> path)
+    /*private void FollowPath(List<Vector2?> path)
     {
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
         {
@@ -93,7 +93,7 @@ public class BasicEnemyRoam : MonoBehaviour
             }
                          
         }
-    }
+    }*/
 
     //TODO: Revisit this function once the game loop is more solidified, not sure exactly how I want it to work yet.
     private Vector2 FindNewGoalCell()

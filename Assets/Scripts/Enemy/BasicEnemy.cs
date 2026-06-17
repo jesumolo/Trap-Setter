@@ -6,10 +6,14 @@ using UnityEngine;
 
 public class BasicEnemy : MonoBehaviour
 {
-    //Component Scripts
+    //Custom Component Scripts
     BasicEnemyRoam roam;
     BasicEnemyChaseV2 chase;
     LineOfSight los;
+
+    //Other component scripts
+    Animator anim;
+    SpriteRenderer sr;  //Temp for flipX
 
     //State controller
     public enum State { Roam, Idle, Chase };    //Idle state is only activated after the game ends (lose/win)
@@ -19,6 +23,7 @@ public class BasicEnemy : MonoBehaviour
     //References needed for all states
     public float speed;
     public Transform movePoint;
+    public int pathPointTargetIndex;
 
     //This object's grid position
     public Vector2 currentPosCoords;
@@ -28,21 +33,20 @@ public class BasicEnemy : MonoBehaviour
 
     void Start()
     {
+        //Subscribe to events
+        GameManager.Instance.OnGameStateChange += OnPlayerLose;
+
         movePoint.parent = null;
 
         //Component scripts
         roam = GetComponent<BasicEnemyRoam>();
         chase = GetComponent<BasicEnemyChaseV2>();
         los = GetComponent<LineOfSight>();
+        anim = GetComponent<Animator>();
+        sr = GetComponent<SpriteRenderer>();    //Temp for flipX
 
         //Start state
         UpdateState(State.Roam);
-    }
-
-    private void OnEnable()
-    {
-        //Subscribe to events
-        GameManager.Instance.OnGameStateChange += OnPlayerLose;
     }
 
     private void OnDestroy()
@@ -64,7 +68,11 @@ public class BasicEnemy : MonoBehaviour
             playerPosCoords = new Vector2(playerPosX, playerPosY);
         }
 
+        //Always move towards move point
         transform.position = Vector3.MoveTowards(transform.position, movePoint.position, speed * Time.deltaTime);
+
+        //Animation
+        Animate();
     }
 
     void UpdateState(State state)
@@ -112,6 +120,59 @@ public class BasicEnemy : MonoBehaviour
         if (state == GameState.Lose)
         {
             UpdateState(State.Idle);
+        }
+    }
+
+    public void FollowPath(List<Vector2?> path)
+    {
+
+        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+        {
+            if (path != null)
+            {
+                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path[pathPointTargetIndex].Value.x, (int)path[pathPointTargetIndex].Value.y);
+                movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
+
+                if (pathPointTargetIndex < path.Count - 1)
+                {
+                    pathPointTargetIndex++;
+
+                }
+            }
+            else
+            {
+                //Debug.Log("No path found.");
+                //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
+            }
+
+        }
+    }
+
+    private void Animate()
+    {
+        //All sr.flipX lines are temporary for the placeholder sprites
+        switch(los.facingDir)
+        {
+            case (Direction.Up):
+                anim.SetFloat("x", 0);
+                anim.SetFloat ("y", 1);
+                sr.flipX = false;
+                break;
+            case (Direction.Down):
+                anim.SetFloat("x", 0);
+                anim.SetFloat("y", -1);
+                sr.flipX = false;
+                break;
+            case (Direction.Left):
+                anim.SetFloat("x", -1);
+                anim.SetFloat("y", 0);
+                sr.flipX = true;
+                break;
+            case (Direction.Right):
+                anim.SetFloat("x", 1);
+                anim.SetFloat("y", 0);
+                sr.flipX = false;
+                break;
         }
     }
 }

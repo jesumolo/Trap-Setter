@@ -12,6 +12,9 @@ public class GameManager : MonoBehaviour
     public event Action<GameState> OnGameStateChange;   //Used to alert other scripts when game state changes
     private int enemyCount;
 
+    private GameObject[] teleportPoints;
+    public List<Vector2> teleportPointCoords = new();
+
     private void Awake()
     {
         Instance = this;
@@ -20,6 +23,13 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         UpdateGameState(GameState.Game);
+
+        teleportPoints = GameObject.FindGameObjectsWithTag("TeleportPoint");
+        foreach (GameObject obj in  teleportPoints)
+        {
+            LevelSetup.grid.GetCoords(obj.transform.GetChild(0).transform.position, out int x, out int y);
+            teleportPointCoords.Add(new Vector2(x, y));
+        }        
     }
 
     private void Update()

@@ -33,7 +33,7 @@ public class TeleportPoint : MonoBehaviour
             {
                 if (other.gameObject.GetComponent<BasicEnemy>() != null)
                 {
-                    other.gameObject.GetComponent<BasicEnemy>().RequestRoamState();
+                    EventBus.Raise(EventType.EnemyUseTeleport);
                 }
             }
         }

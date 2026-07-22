@@ -8,6 +8,8 @@ TagManager:
   - LevelManager
   - TrapHole
   - Enemy
+  - WallTilemap
+  - TeleportPoint
   layers:
   - Default
   - TransparentFX

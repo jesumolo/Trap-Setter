@@ -10,7 +10,7 @@ public class PlaceTrap : MonoBehaviour
 
     [SerializeField] Transform placePoint;
     [SerializeField] GameObject[] traps = new GameObject[3];
-    int currentTrapIndex;
+    public int currentTrapIndex;
 
     [SerializeField] LayerMask walls;
     [SerializeField] LayerMask trapsLayer;
@@ -43,6 +43,7 @@ public class PlaceTrap : MonoBehaviour
     private void Update()
     {
         placeInput = Input.GetKey(KeyCode.Space);
+        changeTrapInput = Input.GetKeyDown(KeyCode.LeftShift);
 
         if (!pm.isMoving)
         {
@@ -65,6 +66,18 @@ public class PlaceTrap : MonoBehaviour
                     }
                 }                   
             }           
+        }
+
+        if (changeTrapInput)
+        {
+            if (currentTrapIndex < traps.Length - 1)
+            {
+                currentTrapIndex++;
+            }
+            else
+            {
+                currentTrapIndex = 0;
+            }            
         }
 
         //Reset build meter if space is not held

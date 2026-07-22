@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Windows;
 using static CodeMonkey.Utils.World_Mesh;
+using static System.Net.WebRequestMethods;
 
 public class BasicEnemyRoam : MonoBehaviour
 {
@@ -11,10 +12,10 @@ public class BasicEnemyRoam : MonoBehaviour
     float speed;
     Transform movePoint;
 
-    [SerializeField] List<Vector2> roamPathPoints = new();
+    [SerializeField] public List<Vector2> roamPathPoints = new();
     List<Vector2?> pathToTarget = new();
     Vector2 targetPoint;
-    int currentTargetIndex = 1;
+    public int currentTargetIndex;
 
     //FollowPath()
     //int pathPointTargetIndex = 0;
@@ -27,6 +28,7 @@ public class BasicEnemyRoam : MonoBehaviour
         //Get components from Brain script
         speed = brain.speed;
         movePoint = brain.movePoint;
+        currentTargetIndex = brain.firstRoamTargetIndex;
 
         //Generate initial path
         recalcPath = true;
@@ -38,15 +40,24 @@ public class BasicEnemyRoam : MonoBehaviour
         {
             targetPoint = roamPathPoints[currentTargetIndex];
             pathToTarget = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, targetPoint);
+
+            if (pathToTarget == null)   //This is meant to find a new goal cell if the current one is unreachable. REVISIT.
+            {
+                roamPathPoints[currentTargetIndex] = FindNewGoalCell();
+                return;
+            }
+
+            //If the path includes any teleport points, remove them from the path
+            foreach (Vector2 telePt in GameManager.Instance.teleportPointCoords)
+            {
+                if (pathToTarget.Contains(telePt))
+                {
+                    pathToTarget.Remove(telePt);
+                }
+            }
+
             brain.pathPointTargetIndex = 0;
             recalcPath = false;
-        }
-
-        if (pathToTarget == null)   //This is meant to find a new goal cell if the current one is unreachable. REVISIT.
-        {
-            roamPathPoints[currentTargetIndex] = FindNewGoalCell();
-            recalcPath = true;
-            return;
         }
 
         brain.FollowPath(pathToTarget); //Follows path to target point
@@ -56,6 +67,12 @@ public class BasicEnemyRoam : MonoBehaviour
 
         if (Vector3.Distance(transform.position, tpWorldPos) <= 0.05f)
         {
+            //UI
+            if (brain.showEmote)
+            {
+                brain.ShowHideEmote(false);
+            }
+
             if (currentTargetIndex < roamPathPoints.Count - 1)  //If already reached target point, change target point to next point in path
             {
                 currentTargetIndex++;
@@ -70,30 +87,6 @@ public class BasicEnemyRoam : MonoBehaviour
         }
 
     }
-
-    /*private void FollowPath(List<Vector2?> path)
-    {
-        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
-        {
-            if (path != null)
-            {
-                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path[pathPointTargetIndex].Value.x, (int)path[pathPointTargetIndex].Value.y);
-                movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
-
-                if (pathPointTargetIndex < path.Count - 1)
-                {
-                    pathPointTargetIndex++;
-
-                }
-            }
-            else
-            {
-                //Debug.Log("No path found.");
-                //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
-            }
-                         
-        }
-    }*/
 
     //TODO: Revisit this function once the game loop is more solidified, not sure exactly how I want it to work yet.
     private Vector2 FindNewGoalCell()

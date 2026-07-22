@@ -5,6 +5,7 @@ using UnityEngine;
 public class LineOfSight : MonoBehaviour
 {
     BasicEnemy brain;
+    BasicEnemyChaseV2 chase;
 
     [SerializeField] Transform origin;
     [SerializeField] Transform movePoint;
@@ -23,7 +24,8 @@ public class LineOfSight : MonoBehaviour
 
     private void Start()
     {
-        brain = GetComponent<BasicEnemy>();      
+        brain = GetComponent<BasicEnemy>();
+        chase = GetComponent<BasicEnemyChaseV2>();
     }
 
     private void Update()
@@ -93,8 +95,13 @@ public class LineOfSight : MonoBehaviour
             if (canSeePlayer)
             {
                 Debug.DrawRay(origin.position, vectorDir, Color.green);
+
                 if (brain.currentState == BasicEnemy.State.Roam)
                     brain.RequestChaseState();
+
+                //if (brain.currentState == BasicEnemy.State.Chase)
+                    //chase.BecomeAlert();
+
                 lostSightOfPlayer = false;
                 lostSightTimer = 0;
                 playerLastPos = PlayerMovement.player.transform.position;
@@ -109,7 +116,7 @@ public class LineOfSight : MonoBehaviour
                     //Debug.Log("Lost sight of player");
                     lostSightOfPlayer = true;
                     //Alert other scripts that player is out of sight
-                    EventBus.Raise(EventType.LostSightOfPlayer);
+                    //EventBus.Raise(EventType.LostSightOfPlayer);
                 }                
             }
         }       

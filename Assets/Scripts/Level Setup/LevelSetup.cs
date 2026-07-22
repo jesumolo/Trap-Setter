@@ -21,7 +21,7 @@ public class LevelSetup : MonoBehaviour
     {
         switch (levelNum)
         {
-            case 1:         //Level 1 Setup
+            case 0:         //Test Level Setup
                 xMax = 13;
                 yMax = 13;
                 cellSize = 2f;

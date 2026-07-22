@@ -5,7 +5,6 @@ using UnityEngine.Tilemaps;
 
 public class Wall : MonoBehaviour
 {
-    Grid levelGrid;
     Tilemap tm;
     int WALLVALUE = 111;
 

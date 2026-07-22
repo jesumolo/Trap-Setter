@@ -204,7 +204,7 @@ MonoBehaviour:
   placePoint: {fileID: 1892754516064614615}
   traps:
   - {fileID: 3110872803514473811, guid: 57c6edf673ec27344901b29b39f750f5, type: 3}
-  - {fileID: 0}
+  - {fileID: 5590068034196021876, guid: 0d1bed18b95736242b618573a9e9bcef, type: 3}
   - {fileID: 0}
   walls:
     serializedVersion: 2

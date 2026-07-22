@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class BasicEnemy : MonoBehaviour
 {
@@ -14,6 +15,7 @@ public class BasicEnemy : MonoBehaviour
     //Other component scripts
     Animator anim;
     SpriteRenderer sr;  //Temp for flipX
+    [SerializeField] GameObject wsc;    //World Space Canvas
 
     //State controller
     public enum State { Roam, Idle, Chase };    //Idle state is only activated after the game ends (lose/win)
@@ -22,6 +24,8 @@ public class BasicEnemy : MonoBehaviour
 
     //References needed for all states
     public float speed;
+    private float roamSpeed = 7, chaseSpeed = 8, searchSpeed = 5;
+    private bool searching;
     public Transform movePoint;
     public int pathPointTargetIndex;
 
@@ -30,6 +34,13 @@ public class BasicEnemy : MonoBehaviour
 
     //Player data (Chase state)
     public Vector2 playerPosCoords;
+
+    //UI
+    [SerializeField] Image[] emotes = new Image[2];
+    public bool chasingEmote, lostEmote, showEmote;
+
+    //For roam state
+    public int firstRoamTargetIndex = 1;
 
     void Start()
     {
@@ -42,7 +53,7 @@ public class BasicEnemy : MonoBehaviour
         roam = GetComponent<BasicEnemyRoam>();
         chase = GetComponent<BasicEnemyChaseV2>();
         los = GetComponent<LineOfSight>();
-        anim = GetComponent<Animator>();
+        //anim = GetComponent<Animator>();  //Disable until I fix animator glitch
         sr = GetComponent<SpriteRenderer>();    //Temp for flipX
 
         //Start state
@@ -68,11 +79,27 @@ public class BasicEnemy : MonoBehaviour
             playerPosCoords = new Vector2(playerPosX, playerPosY);
         }
 
+        ChangeSpeed();
+
         //Always move towards move point
         transform.position = Vector3.MoveTowards(transform.position, movePoint.position, speed * Time.deltaTime);
 
         //Animation
-        Animate();
+        //Animate();
+
+        //Manage emotes
+        if (showEmote)
+        {
+            if (!wsc.activeSelf)
+                wsc.SetActive(true);
+
+            DisplayEmote();
+        }
+        else
+        {
+            if (wsc.activeSelf)
+                wsc.SetActive(false);
+        }
     }
 
     void UpdateState(State state)
@@ -100,6 +127,26 @@ public class BasicEnemy : MonoBehaviour
 
     public void RequestRoamState()
     {
+        float currentPtDist;
+        float smallestDist = float.MaxValue;
+        int closestPtIndex = -1;
+
+        foreach (Vector2 pathPoint in roam.roamPathPoints)
+        {
+            currentPtDist = Vector3.Distance(currentPosCoords, pathPoint);
+            //Debug.Log("Distance from" + currentPosCoords.ToString() + " to path point " + roam.roamPathPoints.IndexOf(pathPoint) + ": " + currentPtDist);
+            if (currentPtDist < smallestDist)
+            {
+                smallestDist = currentPtDist;
+                closestPtIndex = roam.roamPathPoints.IndexOf(pathPoint);
+            }               
+        }
+
+        if (closestPtIndex > -1)
+        {
+            firstRoamTargetIndex = closestPtIndex;
+        }
+        
         UpdateState(State.Roam);
     }
     public void RequestChaseState()
@@ -173,6 +220,54 @@ public class BasicEnemy : MonoBehaviour
                 anim.SetFloat("y", 0);
                 sr.flipX = false;
                 break;
+        }
+    }
+
+    public void DisplayEmote()
+    {
+        if (chase.turnPoints.Count() > 0 || los.canSeePlayer)
+        {
+            searching = false;
+
+            if (!emotes[0].enabled)
+            {
+                emotes[1].enabled = false;  //Disable question emote
+                emotes[0].enabled = true;   //Enable exclam emote
+            }
+        }
+        else
+        {
+            searching = true;
+
+            if (!emotes[1].enabled)
+            {
+                emotes[0].enabled = false;  //Disable exclam emote
+                emotes[1].enabled = true;   //Enable question emote
+            }
+        }
+    }
+
+    public void ShowHideEmote(bool value)
+    {
+        showEmote = value;
+
+        if (!value)
+            searching = false;
+    }
+
+    private void ChangeSpeed()
+    {
+        if (searching)
+        {
+            speed = searchSpeed;
+        } 
+        else if (currentState == State.Chase)
+        {
+            speed = chaseSpeed;
+        }
+        else
+        {
+            speed = roamSpeed;
         }
     }
 }

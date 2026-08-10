@@ -27,7 +27,12 @@ public class LevelSetup : MonoBehaviour
                 cellSize = 2f;
                 origin = new Vector3(-13f, -13f);
                 break;
-
+            case 1:         //Level 1 Setup
+                xMax = 19;
+                yMax = 13;
+                cellSize = 2f;
+                origin = new Vector3(-19f, -13f);
+                break;
             default:
                 break;
         }

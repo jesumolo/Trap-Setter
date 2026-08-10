@@ -9,11 +9,15 @@ public class TrapHole : MonoBehaviour
     int posCoordsX, posCoordsY;
     Vector2Int posCoords;
 
-    BoxCollider2D collider;
+    SpriteRenderer sr;
+    Color floorColor;
+    float openToCloseTime = 2.5f;
+    float otcTimer = 0;
 
     private void Start()
     {
-        collider = GetComponent<BoxCollider2D>();
+        sr = GetComponent<SpriteRenderer>();
+        floorColor = sr.color;
     }
 
     private void Update()
@@ -21,9 +25,15 @@ public class TrapHole : MonoBehaviour
         Collider2D victim = Physics2D.OverlapBox(transform.position, new Vector2(1f, 1f), 0f);
         
         if (victim != null)
-        {
+        {   
             if (victim.gameObject.tag == "MovePoint")
             {
+                if (sr.color != Color.black)
+                {
+                    sr.color = Color.black;
+                    otcTimer = openToCloseTime;
+                }
+
                 GameObject obj = victim.GetComponent<MovePointStoreParent>().originalParent.gameObject;
 
                 if (obj != null)
@@ -32,15 +42,22 @@ public class TrapHole : MonoBehaviour
                     {
                         Destroy(obj);
                         Destroy(victim.gameObject);
-                    } else if (obj.tag == "Player")
+                    } 
+                    else if (obj.tag == "Player")
                     {
                         GameManager.Instance.UpdateGameState(GameState.Lose);
-                    }
-                    
+                    }                    
                 }
-
             }  
         }
         
+        if (otcTimer > 0)
+        {
+            otcTimer -= Time.deltaTime;
+        }
+        else
+        {
+            sr.color = floorColor;
+        }
     }
 }

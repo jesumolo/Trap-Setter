@@ -91,7 +91,7 @@ GameObject:
   - component: {fileID: 1892754515623704763}
   - component: {fileID: 1892754515623704761}
   - component: {fileID: 1892754515623704766}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Player
   m_TagString: Player
   m_Icon: {fileID: 0}
@@ -183,6 +183,7 @@ MonoBehaviour:
   speed: 10
   movePoint: {fileID: 1892754515992767368}
   placePoint: {fileID: 1892754516064614615}
+  oldDir: 0
   currentDir: 0
   moveDelay: 0.06
   isMoving: 0
@@ -205,18 +206,19 @@ MonoBehaviour:
   traps:
   - {fileID: 3110872803514473811, guid: 57c6edf673ec27344901b29b39f750f5, type: 3}
   - {fileID: 5590068034196021876, guid: 0d1bed18b95736242b618573a9e9bcef, type: 3}
-  - {fileID: 0}
+  - {fileID: 156267393907061305, guid: 340dda378c797e84d833017a25c4dc42, type: 3}
+  currentTrapIndex: 0
   walls:
     serializedVersion: 2
     m_Bits: 64
   trapsLayer:
     serializedVersion: 2
     m_Bits: 0
-  buildMeter: {fileID: 0}
+  buildMeter: {fileID: 8579849246006887341}
   buildTimes:
   - 3
+  - 1.5
   - 3
-  - 5
 --- !u!61 &1892754515623704763
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -404,7 +406,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1887926223529365984
 RectTransform:
   m_ObjectHideFlags: 0

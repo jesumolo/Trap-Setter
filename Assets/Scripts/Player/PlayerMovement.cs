@@ -11,6 +11,7 @@ public class PlayerMovement : MonoBehaviour
 
     //Player input
     Vector2 input;
+    [SerializeField] Vector2? bufferInput;
 
     //Animation
     Animator anim;
@@ -21,7 +22,8 @@ public class PlayerMovement : MonoBehaviour
 
     //Facing direction controller
     [SerializeField] Transform placePoint;
-    Direction oldDir;
+    [SerializeField] Direction oldDir;
+    [SerializeField] Direction? bufferDir;
     public Direction currentDir;
     [SerializeField] float moveDelay;
     float moveDelayTimer = 0f;
@@ -37,10 +39,21 @@ public class PlayerMovement : MonoBehaviour
         playerMovePoint = movePoint.gameObject;
     }
 
+    private void OnEnable()
+    {
+        EventBus.Subscribe(EventType.PlayerAttemptChangeDir, BufferInput);
+    }
+
+    private void OnDestroy()
+    {
+        EventBus.Subscribe(EventType.PlayerAttemptChangeDir, BufferInput);
+    }
+
     private void Start()
     {
         movePoint.parent = null;
         placePoint.localPosition = Vector3.down;
+        bufferDir = null;
         currentDir = Direction.Down;
 
         anim = GetComponent<Animator>();
@@ -58,62 +71,94 @@ public class PlayerMovement : MonoBehaviour
         //Player move towards move point
         transform.position = Vector3.MoveTowards(transform.position, movePoint.position, speed * Time.deltaTime);
 
-        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+        //This statement buffers input if player cannot yet move or turn
+        if (!PlaceTrap.building)   
         {
             #region Direction facing manager
 
-            oldDir = currentDir;
-
             if (input.y == -1)
-                currentDir = Direction.Down;
+                bufferDir = Direction.Down;
             if (input.y == 1)
-                currentDir = Direction.Up;
+                bufferDir = Direction.Up;
             if (input.x == -1)
-                currentDir = Direction.Left;
+                bufferDir = Direction.Left;
             if (input.x == 1)
-                currentDir = Direction.Right;
+                bufferDir = Direction.Right;
 
-            switch (currentDir)
+            if (currentDir != bufferDir)
             {
-                case (Direction.Down):
-                    placePoint.localPosition = Vector2.down;
-                    break;
-                case (Direction.Up):
-                    placePoint.localPosition = Vector2.up;
-                    break;
-                case (Direction.Left):
-                    placePoint.localPosition = Vector2.left;
-                    break;
-                case (Direction.Right):
-                    placePoint.localPosition = Vector2.right;
-                    break;
-
-            }
-
-            if (currentDir != oldDir)
-            {
-                moveDelayTimer = moveDelay;
-                //Alert other scripts that the player changed directions
-                EventBus.Raise(EventType.PlayerChangeDir);
-                LevelSetup.grid.GetCoords(player.transform.position, out int playerCoordsX, out int playerCoordsY);
-                //Debug.Log("Player turned: (Pos: (" + playerCoordsX + ", " + playerCoordsY + "), Dir: " + PlayerMovement.player.GetComponent<PlayerMovement>().currentDir.ToString());
-            }
-
-            if (moveDelayTimer > 0f)
-            {
-                moveDelayTimer -= Time.deltaTime;
-                return;
+                //Alert other scripts that the player attempted to change directions
+                EventBus.Raise(EventType.PlayerAttemptChangeDir);
             }
 
             #endregion
+        }
 
-            //Move "move point" according to input and collision
-            if (Mathf.Abs(input.x) == 1)
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(input.x * 2, 0, 0), 0.2f, walls))
-                    movePoint.position += new Vector3(input.x * 2, 0, 0);
-            if (Mathf.Abs(input.y) == 1)
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, input.y * 2, 0), 0.2f, walls))
-                    movePoint.position += new Vector3(0, input.y * 2, 0);
+        //Removes move delay while player is moving. Makes movement feel a lot smoother while being able to keep the "tap to turn" mechanic.
+        if (isMoving)
+        {
+            moveDelay = 0;
+        }
+        else
+        {
+            moveDelay = 0.1f;
+        }
+
+        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+        {
+            if (!PlaceTrap.building)   //Player cannot turn or move while building
+            {
+                #region Direction facing manager
+
+                oldDir = currentDir;
+
+                if (bufferInput != null && bufferDir != null)
+                {
+                    currentDir = bufferDir.Value;
+                    bufferDir = null;
+                    bufferInput = null;
+                }
+
+                switch (currentDir)
+                {
+                    case (Direction.Down):
+                        placePoint.localPosition = Vector2.down;
+                        break;
+                    case (Direction.Up):
+                        placePoint.localPosition = Vector2.up;
+                        break;
+                    case (Direction.Left):
+                        placePoint.localPosition = Vector2.left;
+                        break;
+                    case (Direction.Right):
+                        placePoint.localPosition = Vector2.right;
+                        break;
+
+                }
+
+                if (currentDir != oldDir)
+                {
+                    moveDelayTimer = moveDelay;
+                    //Alert other scripts that the player changed directions
+                    EventBus.Raise(EventType.PlayerChangeDir);
+                }
+
+                if (moveDelayTimer > 0f)
+                {
+                    moveDelayTimer -= Time.deltaTime;
+                    return;
+                }
+
+                #endregion
+
+                //Move "move point" according to input and collision
+                if (Mathf.Abs(input.x) == 1)
+                    if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(input.x * 2, 0, 0), 0.2f, walls))
+                        movePoint.position += new Vector3(input.x * 2, 0, 0);
+                if (Mathf.Abs(input.y) == 1)
+                    if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, input.y * 2, 0), 0.2f, walls))
+                        movePoint.position += new Vector3(0, input.y * 2, 0);
+            }
 
             isMoving = false;
         }
@@ -122,6 +167,11 @@ public class PlayerMovement : MonoBehaviour
 
         Animate();
 
+    }
+
+    private void BufferInput()
+    {
+        bufferInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
     }
 
     private void Animate()

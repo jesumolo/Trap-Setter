@@ -8,19 +8,18 @@ using static System.Net.WebRequestMethods;
 
 public class BasicEnemyRoam : MonoBehaviour
 {
+    //References
     [SerializeField] BasicEnemy brain;
     float speed;
     Transform movePoint;
 
-    [SerializeField] public List<Vector2> roamPathPoints = new();
-    List<Vector2?> pathToTarget = new();
-    Vector2 targetPoint;
-    public int currentTargetIndex;
+    //Important Variables
+    [SerializeField] public List<Vector2> roamPathPoints = new();   //Holds the patrol path of the enemy. Defined in inspector.
+    List<Vector2?> pathToTarget = new();    //Holds the path found from the enemy's current position to the target point, using Dijkstras.
+    Vector2 targetPoint;    //Current target point.
+    public int currentTargetIndex;  //Current target point's index in the roamPathPoints list.
 
-    //FollowPath()
-    //int pathPointTargetIndex = 0;
-
-    //Recalculate Path
+    //Recalculate Path?
     bool recalcPath = false;
 
     private void OnEnable()
@@ -36,12 +35,14 @@ public class BasicEnemyRoam : MonoBehaviour
 
     private void Update()
     {
+        //Check if a path to the goal cell needs to be calculated at the beginning of Update()
         if (recalcPath)
         {
+            //Calculate path to goal cell (targetPoint) and store in pathToTarget
             targetPoint = roamPathPoints[currentTargetIndex];
             pathToTarget = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, targetPoint);
 
-            if (pathToTarget == null)   //This is meant to find a new goal cell if the current one is unreachable. REVISIT.
+            if (pathToTarget == null)   //This is meant to find a new goal cell if the current one is unreachable.
             {
                 roamPathPoints[currentTargetIndex] = FindNewGoalCell();
                 return;
@@ -65,6 +66,7 @@ public class BasicEnemyRoam : MonoBehaviour
         Vector2 tpCoords = LevelSetup.grid.GetWorldPos((int)targetPoint.x, (int)targetPoint.y);
         Vector2 tpWorldPos = new Vector2(tpCoords.x + LevelSetup.grid.cellSize / 2, tpCoords.y + LevelSetup.grid.cellSize / 2);
 
+        //If the enemy reaches their goal cell, do the following:
         if (Vector3.Distance(transform.position, tpWorldPos) <= 0.05f)
         {
             //UI
@@ -82,13 +84,12 @@ public class BasicEnemyRoam : MonoBehaviour
             {                               //If there is no next point, loop the path
                 currentTargetIndex = 1;
                 recalcPath = true;
-            }
-            
+            }            
         }
 
     }
 
-    //TODO: Revisit this function once the game loop is more solidified, not sure exactly how I want it to work yet.
+    //This function is a work in progress. It is meant to find a new goal cell if the current goal cell in the roam path is unreachable.
     private Vector2 FindNewGoalCell()
     {
         //Order: Top neighbor, bottom neighbor, left neighbor, right neighbor
@@ -115,17 +116,18 @@ public class BasicEnemyRoam : MonoBehaviour
                     shortest = potPath;
                 }
             }
-
         }
 
         for (int i = 0; i < potentialPaths.Length; i++) 
         { 
             if (neighbors[i] != null && potentialPaths[i] == shortest)
             {
+                //Return nearest walkable cell to original goal cell
                 return neighbors[i].cell;
             }
         }
 
+        //If the above did not return, just return the enemy's current coordinates
         return brain.currentPosCoords;
     }
 }

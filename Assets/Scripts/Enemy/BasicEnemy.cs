@@ -18,13 +18,13 @@ public class BasicEnemy : MonoBehaviour
     [SerializeField] GameObject wsc;    //World Space Canvas
 
     //State controller
-    public enum State { Roam, Idle, Chase };    //Idle state is only activated after the game ends (lose/win)
+    public enum State { Roam, Idle, Chase };
     public State currentState;
     bool stateComplete;
 
     //References needed for all states
     public float speed;
-    private float roamSpeed = 7, chaseSpeed = 8, searchSpeed = 5;
+    private float roamSpeed = 7, chaseSpeed = 9, searchSpeed = 5;
     private bool searching;
     public Transform movePoint;
     public int pathPointTargetIndex;
@@ -53,7 +53,7 @@ public class BasicEnemy : MonoBehaviour
         roam = GetComponent<BasicEnemyRoam>();
         chase = GetComponent<BasicEnemyChaseV2>();
         los = GetComponent<LineOfSight>();
-        //anim = GetComponent<Animator>();  //Disable until I fix animator glitch
+        anim = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();    //Temp for flipX
 
         //Start state
@@ -79,13 +79,25 @@ public class BasicEnemy : MonoBehaviour
             playerPosCoords = new Vector2(playerPosX, playerPosY);
         }
 
+        //Manage enemy speed based on state
         ChangeSpeed();
 
         //Always move towards move point
         transform.position = Vector3.MoveTowards(transform.position, movePoint.position, speed * Time.deltaTime);
 
+        //If an enemy passes over a cell that is being built on by the player, turn towards player to begin chasing
+        if (PlaceTrap.building)
+        {
+            if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f && Vector3.Distance(currentPosCoords, PlaceTrap.buildingOnCell) <= 0.5f)
+            {
+                UpdateState(State.Idle);    //Update to idle state just so no other scripts try to override moving the move point.
+                movePoint.transform.position = PlayerMovement.player.transform.position;
+                RequestChaseState();
+            }
+        }
+
         //Animation
-        //Animate();
+        Animate();
 
         //Manage emotes
         if (showEmote)
@@ -102,6 +114,7 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
+    //This function handles state changes, and which scripts should be active based on the respective state.
     void UpdateState(State state)
     {
         roam.enabled = false;
@@ -125,16 +138,22 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
+    //Transition to roam/patrol state.
     public void RequestRoamState()
     {
+        #region Find nearest cell in the roam path
+
+        LevelSetup.grid.GetCoords(transform.position, out int x, out int y);
+
+        Vector2 posCoords = new Vector2(x, y);
         float currentPtDist;
         float smallestDist = float.MaxValue;
         int closestPtIndex = -1;
 
         foreach (Vector2 pathPoint in roam.roamPathPoints)
         {
-            currentPtDist = Vector3.Distance(currentPosCoords, pathPoint);
-            //Debug.Log("Distance from" + currentPosCoords.ToString() + " to path point " + roam.roamPathPoints.IndexOf(pathPoint) + ": " + currentPtDist);
+            currentPtDist = Vector3.Distance(posCoords, pathPoint);
+
             if (currentPtDist < smallestDist)
             {
                 smallestDist = currentPtDist;
@@ -146,9 +165,16 @@ public class BasicEnemy : MonoBehaviour
         {
             firstRoamTargetIndex = closestPtIndex;
         }
-        
+
+        //When the enemy returns to the roam state, they will return to their nearest cell in the roam path.
+        //This makes their recovery feel a lot more natural, and emulates a pseudo "search" state between chase and roam states.
+
+        #endregion
+
         UpdateState(State.Roam);
     }
+
+    //Transition to chase state.
     public void RequestChaseState()
     {
         UpdateState(State.Chase);

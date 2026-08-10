@@ -5,8 +5,8 @@ using UnityEngine.UI;
 
 public class PlaceTrap : MonoBehaviour
 {
-    //TODO: Find a way to access some of these variables without using the inspector
-    //Use scriptable objects for traps if each trap requires holding more information than just build times
+    //TODO: Access some of these variables without using the inspector
+    //NOTE: Use scriptable objects for traps if each trap requires holding more information than just build times?
 
     [SerializeField] Transform placePoint;
     [SerializeField] GameObject[] traps = new GameObject[3];
@@ -25,6 +25,10 @@ public class PlaceTrap : MonoBehaviour
     [SerializeField] Image buildMeter;
     [SerializeField] float[] buildTimes = new float[3];
     float buildTimer;
+
+    //Make these static because multiple scripts have to access them.
+    public static bool building;
+    public static Vector2 buildingOnCell;
 
     private void Start()
     {
@@ -90,9 +94,19 @@ public class PlaceTrap : MonoBehaviour
         if (buildTimer > 0)
         {
             ShowBuildMeter();
+
+            if (!building)
+            {
+                LevelSetup.grid.GetCoords(placePoint.position, out int x, out int y);
+                buildingOnCell = new Vector2(x, y);
+
+                building = true;
+            }
+                
         } else
         {
             buildMeter.enabled = false;
+            building = false;
         }
     }
 

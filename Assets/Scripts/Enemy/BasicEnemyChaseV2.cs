@@ -1,173 +1,101 @@
+using System.Buffers.Text;
 using System.Collections;
 using System.Collections.Generic;
+using System.Drawing;
 using Unity.VisualScripting;
+using UnityEditor.PackageManager.Requests;
 using UnityEngine;
-using UnityEngine.Windows;
 using UnityEngine.UI;
+using UnityEngine.UIElements.Experimental;
+using UnityEngine.Windows;
 
 public class BasicEnemyChaseV2 : MonoBehaviour
 {
+    //Components
     [SerializeField] BasicEnemy brain;
-
-    float speed;
     Transform movePoint;
     LineOfSight los;
 
-    public Deque<TurnPoint> turnPoints = new Deque<TurnPoint>();
-    bool recordingTurnPoints;
-    [SerializeField] float stopTrackingDistance;
-    //private List<Vector2> pointsVisited = new();
-    List<Vector2?> pttp;
-    Vector2 tp;
-    //float stillTimer = 0;
-    [SerializeField] bool returnToPath;
+    //Important Variables
+    public Deque<TurnPoint> turnPoints = new Deque<TurnPoint>();    //This Deque serves as the enemy's "memory". It stores the points that make up the player's path.
+    public MemState memoryState;    //The value of this variable determines whether the enemy is currently recording the player's path or not.
+    List<Vector2?> pttp;    //Holds the enemy's current Dijkstra path to follow if applicable.
+    Vector2 tp;             //Target point of Dijkstra path
+    [SerializeField] bool returnToPath; //Determines which kind of movement to use.
     [SerializeField] float stopTrackingTime;
 
-    //Alertness manager
-    /*[SerializeField] bool alert;
-    bool startSearchTimer;
-    [SerializeField] float searchTime;
-    [SerializeField] float searchTimer;*/
-
+    //Collision
     [SerializeField] LayerMask walls;
 
-    //UI
-    [SerializeField] Image[] emotes = new Image[2];
-
+    //This function is called any time the player changes directions.
     private void StoreTurnPoint()
     {
+        float distToPlayer = Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords);
 
-        if (los.canSeePlayer)
+        //Determines the enemy's "memory state", whether they should be recording the player's path or not.
+        if (!los.canSeePlayer && distToPlayer >= 3f && memoryState == MemState.Recording)
         {
-            Debug.Log("Entered saw player statement");
-            recordingTurnPoints = true;
-        }
-        else if (Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) >= stopTrackingDistance) // && los.lostSightTimer > stopTrackingTime)
-        {
-            if (Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) >= 5f)
+            if (distToPlayer >= 5f)
             {
-                Debug.Log("Player is more than 5 away from enemy");
-                recordingTurnPoints = false;
+                UpdateMemoryState(MemState.NotRecording);
             }
             else if (los.lostSightTimer > stopTrackingTime)
             {
-                Debug.Log("Player beat lostSightTimer");
-                recordingTurnPoints = false;
+                UpdateMemoryState(MemState.NotRecording);
             }
         }
-        else
+
+        if (memoryState == MemState.Recording)
         {
-            Debug.Log("Distance from " + gameObject.name + " to player: " + Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) + ". Lost Sight Timer: " + los.lostSightTimer + "Recording path: " + recordingTurnPoints.ToString());
-        }
-
-        //Debug.Log("Distance from " + gameObject.name + " to player: " + Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) + ". Lost Sight Timer: " + los.lostSightTimer + "Recording path: " + recordingTurnPoints.ToString());
-
-        if (recordingTurnPoints) //If the enemy can see the player, or player has been out of sight for less than a second.
-        {
-            if (brain.playerPosCoords.y == brain.currentPosCoords.y)    //If the player is directly in front of the enemy, check:
-            {
-                switch (los.facingDir)  //If player turns in direction towards enemy facing direction, do not add to queue
-                {
-                    case (Direction.Up):
-                        if (PlayerMovement.player.GetComponent<PlayerMovement>().currentDir == Direction.Down)
-                        {
-                            return;
-                        }
-                        break;
-                    case (Direction.Down):
-                        if (PlayerMovement.player.GetComponent<PlayerMovement>().currentDir == Direction.Up)
-                        {
-                            return;
-                        }
-                        break;
-                    case (Direction.Left):
-                        if (PlayerMovement.player.GetComponent<PlayerMovement>().currentDir == Direction.Right)
-                        {
-                            return;
-                        }
-                        break;
-                    case (Direction.Right):
-                        if (PlayerMovement.player.GetComponent<PlayerMovement>().currentDir == Direction.Left)
-                        {
-                            return;
-                        }
-                        break;
-                }
-            }
-
+            //Covers some edge cases
             if (turnPoints.Count() > 0)
             {
-                if (brain.playerPosCoords.y == brain.currentPosCoords.y || brain.playerPosCoords.x == brain.currentPosCoords.x)
-                {
-                    Debug.Log("Entered this block");
-                    Debug.Log("Current dist to player: " + Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords));
-                    Debug.Log("Current dist to peekBack: " + Vector3.Distance(brain.currentPosCoords, turnPoints.PeekBack().posCoords));
-
-                    if (Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) < Vector3.Distance(brain.currentPosCoords, turnPoints.PeekBack().posCoords))
-                    {
-                        Debug.Log("Entered second block");
-                        turnPoints.PopBack();
-                        //turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
-                    }
-
-                }
-
                 //If player turns in more than one direction in the same position, only store the most recent direction for that position in the queue
                 if (Vector3.Distance(brain.playerPosCoords, turnPoints.PeekBack().posCoords) <= 0.5f)
                 {
                     turnPoints.PopBack();
-                    
-                    //Debug.Log("Player position: " + PlayerMovement.player.transform.position.ToString());
                 }
-                else
+
+                if (turnPoints.Count() > 0) //If count is still greater than 0 in case we popped an element
                 {
-
-                    //Enemy records where player turned.
-                    turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
-                    //Debug
-                    LevelSetup.grid.GetCoords(PlayerMovement.player.transform.position, out int playerCoordsX, out int playerCoordsY);
-                    Debug.Log("Point added to queue: (Pos: (" + playerCoordsX + ", " + playerCoordsY + "), Dir: " + PlayerMovement.player.GetComponent<PlayerMovement>().currentDir.ToString() + ", Queue Size: " + turnPoints.Count().ToString() + ")");
-                    //Debug.Log("Player position: " + PlayerMovement.player.transform.position.ToString());
-                }
-
+                    if (brain.playerPosCoords.y == brain.currentPosCoords.y || brain.playerPosCoords.x == brain.currentPosCoords.x)
+                    {   
+                        //Prevents delaying chase by popping unecessary turn points.
+                        if (Vector3.Distance(brain.currentPosCoords, brain.playerPosCoords) < Vector3.Distance(brain.currentPosCoords, turnPoints.PeekBack().posCoords))
+                        {
+                            turnPoints.PopBack();
+                        }
+                    }
+                }               
             }
-            else
-            {
 
-                //Enemy records where player turned.
-                turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
-                //Debug
-                LevelSetup.grid.GetCoords(PlayerMovement.player.transform.position, out int playerCoordsX, out int playerCoordsY);
-                Debug.Log("Point added to queue: (Pos: (" + playerCoordsX + ", " + playerCoordsY + "), Dir: " + PlayerMovement.player.GetComponent<PlayerMovement>().currentDir.ToString() + ", Queue Size: " + turnPoints.Count().ToString() + ")");
-            }
+            //Enemy records where player turned.
+            turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
         }
     }
 
+    //This is called after an enemy uses a teleport point to find their way back to the player's path.
     private void ReturnToPath()
     {
         if (turnPoints.Count() > 0)
         {
+            //Find path to next target point
             PathToTurnPoint();
 
             if (pttp.Count > 0)
             {
+                //If the path created is valid, follow that path
                 returnToPath = true;
-                //Debug
-                Debug.Log("Returning to path (teleport event)... Path to next turn point: ");
-                foreach (Vector2? c in pttp)
-                {
-                    Debug.Log(c.ToString());
-                }
             }
             else
             {
+                //If the path created is invalid, discard the target point
                 returnToPath = false;
                 turnPoints.PopFront();
-                //Debug
-                Debug.Log("Invalid path created (teleport event)... Removing turn point from queue");
             }
         } else
         {
+            //If there is no leads to the player's path, return to roaming
             brain.RequestRoamState();
         }        
     }
@@ -181,7 +109,6 @@ public class BasicEnemyChaseV2 : MonoBehaviour
 
     private void OnEnable()
     {
-        speed = brain.speed;
         movePoint = brain.movePoint;
         los = brain.GetComponent<LineOfSight>();
 
@@ -192,18 +119,8 @@ public class BasicEnemyChaseV2 : MonoBehaviour
         }
 
         //Add player's initial position to turn points queue
-        //alert = true;
-        recordingTurnPoints = true;
-        returnToPath = false;
-        turnPoints.Clear();
-        turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
-        //Debug
-        LevelSetup.grid.GetCoords(PlayerMovement.player.transform.position, out int playerCoordsX, out int playerCoordsY);
-        Debug.Log("PLAYER SPOTTED. Point added to queue: (Pos: (" + playerCoordsX + ", " + playerCoordsY + "), Dir: " + PlayerMovement.player.GetComponent<PlayerMovement>().currentDir.ToString() + ", Queue Size: " + turnPoints.Count().ToString() + ")");
-        //Debug.Log("Player position: " + PlayerMovement.player.transform.position.ToString());
-
-        //As soon as the enemy sees the player, I want to start recording every single cell they visit. If they pass the cell of the turnPoint they are supposed to turn at, immediately call return to turn point so that the enemy can continue the chase.
-        //pointsVisited.Add(brain.currentPosCoords);
+        SpottedPlayer();
+        returnToPath = false;        
     }
 
     private void OnDestroy()
@@ -215,52 +132,49 @@ public class BasicEnemyChaseV2 : MonoBehaviour
 
     private void Update()
     {
-        //FIX: Enemy sometimes skips over turn point, he will eventually find his way back, but this delays the chase significantly.
-        if (returnToPath && Vector3.Distance(brain.currentPosCoords, tp) <= 0.05f)
+        //This whole block only exists to prevent path oscillating, making chases more efficient
+
+        if (returnToPath && Vector3.Distance(brain.currentPosCoords, tp) <= 0.05f)  //If returnToPath is true, and enemy has reached their target point
         {
-            if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+            if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)  //If enemy is at move point, meaning they can decide their next move
             {
-                if (Vector3.Distance(tp, turnPoints.PeekFront().posCoords) <= 0.05f)
+                if (Vector3.Distance(tp, turnPoints.PeekFront().posCoords) <= 0.05f)    //Make sure the point that we're at is still first in the turnPoints queue
                 {
+                    //Turn in the desired direction, then continue on path
+                    #region Process turn point
 
                     switch (turnPoints.PeekFront().turnDir)
                     {
+                        //The content is the same in every case, only thing that varies is the direction that the movePoint is moved in.
                         case (Direction.Up):
+
+                            //Is the cell that the player is trying to move to walkable? Or is it blocked by a wall?
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, 2, 0), 0.2f, walls))
                             {
+                                //If not blocked, turn and move in the desired direction
                                 movePoint.position += new Vector3(0, 2, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
+                                //Pop the first point in turnPoints
                                 turnPoints.PopFront();
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
+                                //If the cell is unwalkable, and there are no more leads to the player's path, just return to roaming state.
                                 brain.RequestRoamState();
                             }
                             else
                             {
+                                //If the cell is unwalkable but there are still leads to the player's path, run Dijkstra's and find a path to the next lead point.
+
                                 PathToTurnPoint();
 
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (rtp statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (rtp statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -268,16 +182,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, -2, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(0, -2, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
                                 turnPoints.PopFront();
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -287,19 +195,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (rtp statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (rtp statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -307,16 +207,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(-2, 0, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(-2, 0, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
                                 turnPoints.PopFront();
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -326,19 +220,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (rtp statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (rtp statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -346,16 +232,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(2, 0, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(2, 0, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
                                 turnPoints.PopFront();
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -365,163 +245,101 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (rtp statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (rtp statement)... Removing turn point from queue");
                                 }
                             }
                             break;
+
                         default:
                             turnPoints.PopFront();
-                            //Debug
                             break;
                     }
 
+                    #endregion
+
+                    // We have finished processing the turn point and are no longer actively returning to it.
                     returnToPath = false;
                 }
                 else
                 {
+                    //The point that the enemy just reached is not first in the turnPoints queue, so discard that point.
                     turnPoints.PopFront();
                     returnToPath = false;
-                    //Debug
                 }
             }
+
+            //Return to avoid calling the next block in the same frame.
+            return;
         }
+
+
+        // Choose between the two primary movement behaviors:
 
         if (returnToPath)
         {
+            // If returnToPath is true, follow the Dijkstra path back to the player's trail.
             brain.FollowPath(pttp);
-            //Debug.Log("Pos Coords: " + brain.currentPosCoords.ToString() + ", TP Coords: " + tp.ToString());
         }
         else
         {
+            //Otherwise, continue normal turn point based chasing.
             FollowPlayer();
         }
+    }
 
-        /*if (!returnToPath)  //If FollowPlayer() is being called
-        {
-            if (!pointsVisited.Contains(brain.currentPosCoords))
-            {
-                pointsVisited.Add(brain.currentPosCoords);
-            }
-
-            if (turnPoints.Count() > 0)
-            {
-                if (pointsVisited.Contains(turnPoints.PeekFront().posCoords) && pointsVisited[pointsVisited.Count - 1] != turnPoints.PeekFront().posCoords)
-                {
-                    PathToTurnPoint();
-                    Debug.Log("ALMOST SKIPPED " + turnPoints.PeekFront().posCoords.ToString() + ". New path:");
-                    foreach (Vector2? c in pttp)
-                    {
-                        Debug.Log(c.ToString());
-                    }
-                    returnToPath = true;
-                }
-            }            
-        }*/
-
-        #region standing still safety net
-        //If enemy stands still for longer than a fraction of a second, just have them return to roam state.
-        /*if (Vector3.Distance(transform.position, brain.movePoint.position) <= 0.05f)
-        {
-            stillTimer += Time.deltaTime;
-        } 
-        else
-        {
-            stillTimer = 0;
-        }
-
-        if (stillTimer > 1f)
-        {
-            Debug.Log("Aborting chase state. Stood still too long");
-            brain.RequestRoamState();
-        }*/
-
-        //Alertness
-        /*if (startSearchTimer)
-        {
-            searchTimer += Time.deltaTime;
-        } else
-        {
-            searchTimer = 0;
-        }
-
-        if (searchTimer > searchTime)
-        {
-            Debug.Log("Enemy is no longer alert.");
-            alert = false;
-            startSearchTimer = false;
-            searchTimer = 0f;
-        }*/
-        #endregion
-
-        //DisplayEmote();
+    //Call this function any time the player steps into the enemy's line of sight.
+    public void SpottedPlayer()
+    {
+        turnPoints.Clear();
+        turnPoints.Enqueue(new TurnPoint(PlayerMovement.player.transform.position, PlayerMovement.player.GetComponent<PlayerMovement>().currentDir));
     }
 
     private void FollowPlayer()  //This function moves the enemy's move point in order to follow the player.
     {
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
         {
-            if (turnPoints.Count() > 0)  //If enemy saw player turn
+            if (turnPoints.Count() > 0)  //If enemy saw player turn somewhere
             {
                 if (Vector3.Distance(brain.currentPosCoords, turnPoints.PeekFront().posCoords) <= 0.5f)  //If enemy reaches player's last seen position before turning
                 {
-                    //if (alert && !startSearchTimer)
-                    //{
-                        //startSearchTimer = true;    //When the enemy reaches the next turn point, start the Alertness timer.
-                        //if (searchTimer <= 0f)
-                            //Debug.Log("Reached first turn point, search timer has started");
-                    //}
+                    #region Process turn point
 
                     switch (turnPoints.PeekFront().turnDir)
                     {
+                        //The content is the same in every case, only thing that varies is the direction that the movePoint is moved in.
                         case (Direction.Up):
+
+                            //Is the cell that the player is trying to move to walkable? Or is it blocked by a wall?
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, 2, 0), 0.2f, walls))
                             {
+                                //If not blocked, turn and move in the desired direction
                                 movePoint.position += new Vector3(0, 2, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Enemy turned " + turnPoints.PeekFront().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count() - 1));
-                                turnPoints.PopFront();
-                                //pointsVisited.Clear();
+                                //Pop the first point in turnPoints, and run ChoosePfMode() to see which movement we should use towards next point in queue.
+                                ChoosePfMode(turnPoints.PopFront());
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
+                                //If the cell is unwalkable, and there are no more leads to the player's path, just return to roaming state.
                                 brain.RequestRoamState();
                             }
                             else
                             {
+                                //If the cell is unwalkable but there are still leads to the player's path, run Dijkstra's and find a path to the next lead point.
+
                                 PathToTurnPoint();
 
                                 if (pttp.Count > 0) 
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }                                   
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -529,17 +347,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, -2, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(0, -2, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Enemy turned " + turnPoints.PeekFront().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count() - 1));
-                                turnPoints.PopFront();
-                                //pointsVisited.Clear();
+                                ChoosePfMode(turnPoints.PopFront());
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -549,19 +360,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -569,17 +372,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(-2, 0, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(-2, 0, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Enemy turned " + turnPoints.PeekFront().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count() - 1));
-                                turnPoints.PopFront();
-                                //pointsVisited.Clear();
+                                ChoosePfMode(turnPoints.PopFront());
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -589,19 +385,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
                                 }
                             }
                             break;
@@ -609,17 +397,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                             if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(2, 0, 0), 0.2f, walls))
                             {
                                 movePoint.position += new Vector3(2, 0, 0);
-                                //Debug
-                                LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Enemy turned " + turnPoints.PeekFront().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count() - 1));
-                                turnPoints.PopFront();
-                                //pointsVisited.Clear();
+                                ChoosePfMode(turnPoints.PopFront());
                             }
                             else if (turnPoints.Count() <= 0)
                             {
-                                //Debug
-                                LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                                Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
                                 brain.RequestRoamState();
                             }
                             else
@@ -629,23 +410,17 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                                 if (pttp.Count > 0)
                                 {
                                     returnToPath = true;
-                                    //Debug
-                                    Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                                    foreach (Vector2? c in pttp)
-                                    {
-                                        Debug.Log(c.ToString());
-                                    }
                                 }
                                 else
                                 {
                                     returnToPath = false;
                                     turnPoints.PopFront();
-                                    //Debug
-                                    Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
                                 }
                             }
                             break;
                     }
+
+                    #endregion
                 }
                 else
                 {
@@ -661,38 +436,38 @@ public class BasicEnemyChaseV2 : MonoBehaviour
 
     private void MoveForward()
     {
+        #region Move enemy forward in current direction
+
         switch (los.facingDir)  //Continue moving forward
         {
+            //The content is the same in every case, only thing that varies is the direction that the movePoint is moved in.
             case (Direction.Up):
+
+                //Is the cell that the player is trying to move to walkable? Or is it blocked by a wall?
                 if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, 2, 0), 0.2f, walls))
                 {
+                    //If not blocked, turn and move in the desired direction
                     movePoint.position += new Vector3(0, 2, 0);
                 }
                 else if (turnPoints.Count() <= 0)
                 {
-                    Debug.Log("Enemy hit the wall moving forward, returning to roam state.");
+                    //If the cell is unwalkable, and there are no more leads to the player's path, just return to roaming state.
                     brain.RequestRoamState();
                 }
                 else
                 {
+                    //If the cell is unwalkable but there are still leads to the player's path, run Dijkstra's and find a path to the next lead point.
+
                     PathToTurnPoint();
 
                     if (pttp.Count > 1)
                     {
                         returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (MoveForward if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
                     }
                     else
                     {
                         returnToPath = false;
                         turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (MoveForward if statement)... Removing turn point from queue");
                     }
                 }
                 break;
@@ -703,7 +478,6 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                 }
                 else if (turnPoints.Count() <= 0)
                 {
-                    Debug.Log("Enemy hit the wall moving forward, returning to roam state.");
                     brain.RequestRoamState();
                 }
                 else
@@ -713,19 +487,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                     if (pttp.Count > 1)
                     {
                         returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (MoveForward if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
                     }
                     else
                     {
                         returnToPath = false;
                         turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (MoveForward if statement)... Removing turn point from queue");
                     }
                 }
                 break;
@@ -736,7 +502,6 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                 }
                 else if (turnPoints.Count() <= 0)
                 {
-                    Debug.Log("Enemy hit the wall moving forward, returning to roam state.");
                     brain.RequestRoamState();
                 }
                 else
@@ -746,19 +511,11 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                     if (pttp.Count > 1)
                     {
                         returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (MoveForward if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
                     }
                     else
                     {
                         returnToPath = false;
                         turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (MoveForward if statement)... Removing turn point from queue");
                     }
                 }
                 break;
@@ -769,7 +526,6 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                 }
                 else if (turnPoints.Count() <= 0)
                 {
-                    Debug.Log("Enemy hit the wall moving forward, returning to roam state.");
                     brain.RequestRoamState();
                 }
                 else
@@ -779,189 +535,53 @@ public class BasicEnemyChaseV2 : MonoBehaviour
                     if (pttp.Count > 1)
                     {
                         returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (MoveForward if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
                     }
                     else
                     {
                         returnToPath = false;
                         turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (MoveForward if statement)... Removing turn point from queue");
                     }
                 }
                 break;
         }
+
+        #endregion
     }
 
-    private void TurnAtPoint()
+    //Change memory state
+    public void UpdateMemoryState(MemState memState)
     {
-        switch (turnPoints.PeekFront().turnDir)
+        memoryState = memState;
+    }
+
+    private void ChoosePfMode(TurnPoint origin) //This function tells us whether to use Dijkstra's pathfinding or FollowPlayer()
+    {
+        //If for any reason a point that cannot be reached by traveling in a straight line is added to turnPoints, use Dijkstra's pathfinding instead of FollowPlayer()
+
+        if (turnPoints.Count() > 0)
         {
-            case (Direction.Up):
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, 2, 0), 0.2f, walls))
+            if (origin.posCoords.x == turnPoints.PeekFront().posCoords.x || origin.posCoords.y == turnPoints.PeekFront().posCoords.y)
+            {
+                return;
+            }
+            else
+            {
+                PathToTurnPoint();
+
+                if (pttp.Count > 0)
                 {
-                    movePoint.position += new Vector3(0, 2, 0);
-                    //Debug
-                    LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                    //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
-                    turnPoints.PopFront();
-                }
-                else if (turnPoints.Count() <= 0)
-                {
-                    //Debug
-                    LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                    Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
-                    brain.RequestRoamState();
+                    returnToPath = true;
                 }
                 else
                 {
-                    PathToTurnPoint();
-
-                    if (pttp.Count > 1)
-                    {
-                        returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
-                    }
-                    else
-                    {
-                        returnToPath = false;
-                        turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
-                    }
-                }
-                break;
-            case (Direction.Down):
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(0, -2, 0), 0.2f, walls))
-                {
-                    movePoint.position += new Vector3(0, -2, 0);
-                    //Debug
-                    LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                    //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
+                    returnToPath = false;
                     turnPoints.PopFront();
                 }
-                else if (turnPoints.Count() <= 0)
-                {
-                    //Debug
-                    LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                    Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
-                    brain.RequestRoamState();
-                }
-                else
-                {
-                    PathToTurnPoint();
-
-                    if (pttp.Count > 1)
-                    {
-                        returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
-                    }
-                    else
-                    {
-                        returnToPath = false;
-                        turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
-                    }
-                }
-                break;
-            case (Direction.Left):
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(-2, 0, 0), 0.2f, walls))
-                {
-                    movePoint.position += new Vector3(-2, 0, 0);
-                    //Debug
-                    LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                    //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
-                    turnPoints.PopFront();
-                }
-                else if (turnPoints.Count() <= 0)
-                {
-                    //Debug
-                    LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                    Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
-                    brain.RequestRoamState();
-                }
-                else
-                {
-                    PathToTurnPoint();
-
-                    if (pttp.Count > 1)
-                    {
-                        returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
-                    }
-                    else
-                    {
-                        returnToPath = false;
-                        turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
-                    }
-                }
-                break;
-            case (Direction.Right):
-                if (!Physics2D.OverlapCircle(movePoint.position + new Vector3(2, 0, 0), 0.2f, walls))
-                {
-                    movePoint.position += new Vector3(2, 0, 0);
-                    //Debug
-                    LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int playerCoordsX, out int playerCoordsY);
-                    //Debug.Log("Enemy turned " + turnPoints.Peek().turnDir.ToString() + " at (" + playerCoordsX + ", " + playerCoordsY + "). Remaining queue size: " + (turnPoints.Count - 1));
-                    turnPoints.PopFront();
-                }
-                else if (turnPoints.Count() <= 0)
-                {
-                    //Debug
-                    LevelSetup.grid.GetCoords(transform.position, out int playerCoordsX, out int playerCoordsY);
-                    Debug.Log("Bro hit the wall at (" + playerCoordsX + ", " + playerCoordsY + ") facing " + los.facingDir.ToString() + ". Returning to Roam State");
-                    brain.RequestRoamState();
-                }
-                else
-                {
-                    PathToTurnPoint();
-
-                    if (pttp.Count > 1)
-                    {
-                        returnToPath = true;
-                        //Debug
-                        Debug.Log("Returning to path (Turn if statement)... Path to next turn point: ");
-                        foreach (Vector2? c in pttp)
-                        {
-                            Debug.Log(c.ToString());
-                        }
-                    }
-                    else
-                    {
-                        returnToPath = false;
-                        turnPoints.PopFront();
-                        //Debug
-                        Debug.Log("Invalid path created (Turn if statement)... Removing turn point from queue");
-                    }
-                }
-                break;
+            }
         }
     }
 
-    private void PathToTurnPoint()
+    private void PathToTurnPoint()  //This function finds a path to the next point in the turnPoints queue using Dijkstra's.
     {
         LevelSetup.grid.GetCoords(transform.position, out int posCoordsX, out int posCoordsY);
         LevelSetup.grid.GetCoords(turnPoints.PeekFront().playerPos, out int goalCoordsX, out int goalCoordsY);
@@ -981,35 +601,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
             }
         }
 
+        //If the path contains the enemy's current position, remove it as well.
         if (pttp.Contains(brain.currentPosCoords))
         {
             pttp.Remove(brain.currentPosCoords);
-        }
-    }
-
-    /*public void BecomeAlert()
-    {
-        alert = true;
-        startSearchTimer = false;
-        //searchTimer = 0f;
-    }*/
-
-    private void DisplayEmote()
-    {
-        if (turnPoints.Count() > 0 || los.canSeePlayer)
-        {
-            if (!emotes[0].enabled)
-            {
-                emotes[1].enabled = false;  //Disable question emote
-                emotes[0].enabled = true;   //Enable exclam emote
-            }           
-        } else
-        {
-            if (!emotes[1].enabled)
-            {
-                emotes[0].enabled = false;  //Disable exclam emote
-                emotes[1].enabled = true;   //Enable question emote
-            }
         }
     }
 
@@ -1027,5 +622,10 @@ public class BasicEnemyChaseV2 : MonoBehaviour
             this.posCoords = new Vector2(x, y);
         }
     }
-    
+
+    public enum MemState
+    {
+        Recording,
+        NotRecording,
+    }
 }

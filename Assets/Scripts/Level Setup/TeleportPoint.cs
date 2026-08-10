@@ -21,12 +21,16 @@ public class TeleportPoint : MonoBehaviour
         {
             other.GetComponent<Transform>().position = bodyLandingPoint.position;
 
+            movePoints = GameObject.FindGameObjectsWithTag("MovePoint");
             foreach (GameObject mp in movePoints)
             {
-                if (mp.GetComponent<MovePointStoreParent>().originalParent == other.transform)
+                if (mp.GetComponent<MovePointStoreParent>().originalParent != null)
                 {
-                    mp.transform.position = movePointLanding.position;
-                }
+                    if (mp.GetComponent<MovePointStoreParent>().originalParent == other.transform)
+                    {
+                        mp.transform.position = movePointLanding.position;
+                    }
+                }                
             }
 
             if (other.tag == "Enemy")

@@ -166,6 +166,7 @@ GameObject:
   - component: {fileID: 269492006326294618}
   - component: {fileID: 4808552896965246416}
   - component: {fileID: 2920484354703255924}
+  - component: {fileID: 1629277011047719327}
   m_Layer: 8
   m_Name: Basic Enemy
   m_TagString: Enemy
@@ -318,7 +319,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   brain: {fileID: 8155980334117852218}
-  stopTrackingDistance: 5
+  memoryState: 0
   returnToPath: 0
   stopTrackingTime: 1
   walls:
@@ -409,6 +410,26 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 0
+--- !u!95 &1629277011047719327
+Animator:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2877593339565479295}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 911c70ddf382c3f4fabca599c2f6d1ca, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorControllerStateOnDisable: 0
 --- !u!1 &3052817149404003410
 GameObject:
   m_ObjectHideFlags: 0

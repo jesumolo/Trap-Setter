@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class LineOfSight : MonoBehaviour
 {
+    //This script mainly manages the transitions to the "Chase" state, as that transition is triggered when the player is in sight.
+
     BasicEnemy brain;
     BasicEnemyChaseV2 chase;
 
@@ -12,15 +14,10 @@ public class LineOfSight : MonoBehaviour
     Vector2 vectorDir;
     public Direction facingDir;
 
-    //Player info (Store while visible)
-    public Vector2 playerLastPos;
-    public Direction playerLastDir;
-
     [SerializeField] LayerMask visibleLayers;
     public bool canSeePlayer;
     bool lostSightOfPlayer;
     public float lostSightTimer;
-    [SerializeField] float returnToRoamTime;
 
     private void Start()
     {
@@ -71,14 +68,6 @@ public class LineOfSight : MonoBehaviour
         {
             lostSightTimer += Time.deltaTime;
         }
-
-        /*if (lostSightTimer > returnToRoamTime)
-        {
-            //brain.RequestRoamState();
-            lostSightTimer = 0;
-            lostSightOfPlayer = false;
-        }*/
-
     }
 
     private void FixedUpdate()
@@ -89,34 +78,34 @@ public class LineOfSight : MonoBehaviour
         {
             canSeePlayer = hit.collider.CompareTag("Player");
 
-            //if (brain.currentState == BasicEnemy.State.Chase)
-                //Debug.Log(hit.collider.name);
-
             if (canSeePlayer)
             {
                 Debug.DrawRay(origin.position, vectorDir, Color.green);
 
+                //If enemy sees the player, request the chase state from the "brain" script.
                 if (brain.currentState == BasicEnemy.State.Roam)
                     brain.RequestChaseState();
 
-                //if (brain.currentState == BasicEnemy.State.Chase)
-                    //chase.BecomeAlert();
+                //If the enemy's "memory state" is not "Recording", Switch to that, in order to record the player's path.
+                if (chase.memoryState != BasicEnemyChaseV2.MemState.Recording)
+                    chase.UpdateMemoryState(BasicEnemyChaseV2.MemState.Recording);
+
+                if (lostSightOfPlayer)
+                {
+                    chase.SpottedPlayer();
+                }                    
 
                 lostSightOfPlayer = false;
                 lostSightTimer = 0;
-                playerLastPos = PlayerMovement.player.transform.position;
-                playerLastDir = PlayerMovement.player.GetComponent<PlayerMovement>().currentDir;
-                //Debug.Log("Spotted player");
 
             } else
             {
                 Debug.DrawRay(origin.position, vectorDir, Color.red);
+
+                //If enemy is in the chase state and player is not in sight, then it means the enemy lost sight of the player.
                 if (brain.currentState == BasicEnemy.State.Chase)
                 {
-                    //Debug.Log("Lost sight of player");
                     lostSightOfPlayer = true;
-                    //Alert other scripts that player is out of sight
-                    //EventBus.Raise(EventType.LostSightOfPlayer);
                 }                
             }
         }       

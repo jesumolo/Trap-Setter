@@ -113,7 +113,7 @@ public class PlaceTrap : MonoBehaviour
     //Move this to a different script like a "PlayerController"?
     private void DisableInput(GameState state)
     {
-        if (state == GameState.Lose || state == GameState.Win)
+        if (state == GameState.Lose)
         {
             this.enabled = false;
             pm.enabled = false;

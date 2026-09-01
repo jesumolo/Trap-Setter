@@ -16,26 +16,26 @@ public class UIManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameManager.Instance.OnGameStateChange -= OnPlayerWin;
+        //GameManager.Instance.OnGameStateChange -= OnPlayerWin;
         GameManager.Instance.OnGameStateChange -= OnPlayerLose;
     }
 
     private void Start()
     {
-        GameManager.Instance.OnGameStateChange += OnPlayerWin;
+        //GameManager.Instance.OnGameStateChange += OnPlayerWin;
         GameManager.Instance.OnGameStateChange += OnPlayerLose;
 
         winMenu.SetActive(false);
         loseMenu.SetActive(false);
     }
 
-    void OnPlayerWin(GameState state)
+    /*void OnPlayerWin(GameState state)
     {
         if (state == GameState.Win)
         {
             winMenu.SetActive(true);
         }        
-    }
+    }*/
 
     void OnPlayerLose(GameState state) 
     {

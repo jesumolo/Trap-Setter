@@ -1,15 +1,19 @@
 using JetBrains.Annotations;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+//using UnityEngine.UIElements;
 
 public class BasicEnemy : MonoBehaviour
 {
     //Custom Component Scripts
-    BasicEnemyRoam roam;
-    BasicEnemyChaseV2 chase;
+    BasicEnemyWander wander;
+    BasicEnemyChaseV3 chase;
+    BasicEnemySearch search;
     LineOfSight los;
 
     //Other component scripts
@@ -18,15 +22,18 @@ public class BasicEnemy : MonoBehaviour
     [SerializeField] GameObject wsc;    //World Space Canvas
 
     //State controller
-    public enum State { Roam, Idle, Chase };
+    public enum State { Wander, Chase, Search, Idle, Roam}; //Roam is just temporary
     public State currentState;
-    bool stateComplete;
+    //bool stateComplete;
 
     //References needed for all states
     public float speed;
-    private float roamSpeed = 7, chaseSpeed = 9, searchSpeed = 5;
+    [SerializeField] private float roamSpeed = 5, chaseSpeed = 20, searchSpeed = 5;
     private bool searching;
     public Transform movePoint;
+    public IntentionTiles it;
+    [SerializeField] public List<Vector2> currentPath = null;
+    [SerializeField] public List<Vector2> nextPath = null;
     public int pathPointTargetIndex;
 
     //This object's grid position
@@ -47,17 +54,19 @@ public class BasicEnemy : MonoBehaviour
         //Subscribe to events
         GameManager.Instance.OnGameStateChange += OnPlayerLose;
 
+        it = movePoint.GetChild(0).GetComponent<IntentionTiles>();
         movePoint.parent = null;
 
         //Component scripts
-        roam = GetComponent<BasicEnemyRoam>();
-        chase = GetComponent<BasicEnemyChaseV2>();
+        wander = GetComponent<BasicEnemyWander>();
+        chase = GetComponent<BasicEnemyChaseV3>();
+        search = GetComponent<BasicEnemySearch>();
         los = GetComponent<LineOfSight>();
         anim = GetComponent<Animator>();
         sr = GetComponent<SpriteRenderer>();    //Temp for flipX
 
         //Start state
-        UpdateState(State.Roam);
+        UpdateState(State.Wander);
     }
 
     private void OnDestroy()
@@ -100,12 +109,12 @@ public class BasicEnemy : MonoBehaviour
         Animate();
 
         //Manage emotes
+        DisplayEmote();
+
         if (showEmote)
         {
             if (!wsc.activeSelf)
                 wsc.SetActive(true);
-
-            DisplayEmote();
         }
         else
         {
@@ -117,67 +126,53 @@ public class BasicEnemy : MonoBehaviour
     //This function handles state changes, and which scripts should be active based on the respective state.
     void UpdateState(State state)
     {
-        roam.enabled = false;
+        wander.enabled = false;
         chase.enabled = false;
+        search.enabled = false;
 
         currentState = state;
 
         switch (state)
         {
-            case State.Roam:
-                roam.enabled = true;
+            case State.Wander:
+                wander.enabled = true;
                 break;
-            case State.Idle:
-                los.enabled = false;
+            case State.Search:
+                search.enabled = true;
                 break;
             case State.Chase:
                 chase.enabled = true;
+                break;
+            case State.Idle:
+                los.enabled = false;
                 break;
             default:
                 break;
         }
     }
 
-    //Transition to roam/patrol state.
+    //Old
     public void RequestRoamState()
     {
-        #region Find nearest cell in the roam path
 
-        LevelSetup.grid.GetCoords(transform.position, out int x, out int y);
+    }
 
-        Vector2 posCoords = new Vector2(x, y);
-        float currentPtDist;
-        float smallestDist = float.MaxValue;
-        int closestPtIndex = -1;
-
-        foreach (Vector2 pathPoint in roam.roamPathPoints)
-        {
-            currentPtDist = Vector3.Distance(posCoords, pathPoint);
-
-            if (currentPtDist < smallestDist)
-            {
-                smallestDist = currentPtDist;
-                closestPtIndex = roam.roamPathPoints.IndexOf(pathPoint);
-            }               
-        }
-
-        if (closestPtIndex > -1)
-        {
-            firstRoamTargetIndex = closestPtIndex;
-        }
-
-        //When the enemy returns to the roam state, they will return to their nearest cell in the roam path.
-        //This makes their recovery feel a lot more natural, and emulates a pseudo "search" state between chase and roam states.
-
-        #endregion
-
-        UpdateState(State.Roam);
+    //Transition to wander state.
+    public void RequestWanderState()
+    {
+        UpdateState(State.Wander);
     }
 
     //Transition to chase state.
     public void RequestChaseState()
     {
         UpdateState(State.Chase);
+    }
+
+    //Transition to search state.
+    public void RequestSearchState()
+    {
+        UpdateState(State.Search);
     }
 
     private void OnTriggerEnter2D(Collider2D other) //Kill player on contact / Lose game
@@ -196,15 +191,24 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
-    public void FollowPath(List<Vector2?> path)
+    public void UpdatePath(List<Vector2> path)
+    {
+        currentPath = path;
+        Debug.Log("Calling UpdateTiles() with params (ARR W/ SIZE " + currentPath.Count.ToString() + ", " + pathPointTargetIndex + "");
+        it.UpdateTiles(currentPath, pathPointTargetIndex);
+    }
+
+    public void FollowPath(List<Vector2> path)
     {
 
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
         {
             if (path != null)
             {
-                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path[pathPointTargetIndex].Value.x, (int)path[pathPointTargetIndex].Value.y);
+
+                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path[pathPointTargetIndex].x, (int)path[pathPointTargetIndex].y);
                 movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
+                it.UpdateTiles(path, pathPointTargetIndex);
 
                 if (pathPointTargetIndex < path.Count - 1)
                 {
@@ -218,6 +222,21 @@ public class BasicEnemy : MonoBehaviour
                 //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
             }
 
+        }
+    }
+
+    public void AssignNextGoalCell()
+    {
+        switch (currentState)
+        {
+            case (State.Wander):
+                wander.AssignNextGoalCell();
+                nextPath = wander.pathToNextGoal;
+                break;
+            case (State.Chase):
+                break;
+            case (State.Search):
+                break;
         }
     }
 
@@ -251,9 +270,9 @@ public class BasicEnemy : MonoBehaviour
 
     public void DisplayEmote()
     {
-        if (chase.turnPoints.Count() > 0 || los.canSeePlayer)
+        if (currentState == State.Chase)
         {
-            searching = false;
+            showEmote = true;
 
             if (!emotes[0].enabled)
             {
@@ -261,9 +280,9 @@ public class BasicEnemy : MonoBehaviour
                 emotes[0].enabled = true;   //Enable exclam emote
             }
         }
-        else
+        else if (currentState == State.Search)
         {
-            searching = true;
+            showEmote = true;
 
             if (!emotes[1].enabled)
             {
@@ -271,14 +290,16 @@ public class BasicEnemy : MonoBehaviour
                 emotes[1].enabled = true;   //Enable question emote
             }
         }
+        else
+        {
+            if (showEmote)
+                showEmote = false;
+        }
     }
 
     public void ShowHideEmote(bool value)
     {
-        showEmote = value;
 
-        if (!value)
-            searching = false;
     }
 
     private void ChangeSpeed()

@@ -10,7 +10,7 @@ public class DjikstrasPathfinding : MonoBehaviour
     private int yGridPos;
     private Vector2 startCell;
 
-    [SerializeField] private Dictionary<Vector2?, CellNode> finalCellNodes;
+    [SerializeField] private Dictionary<Vector2, CellNode> finalCellNodes;
     [SerializeField] private List<CellNode> openNodes;
     [SerializeField] private List<CellNode> closedNodes;
     [SerializeField] private List<CellNode> interestNodes;
@@ -20,10 +20,10 @@ public class DjikstrasPathfinding : MonoBehaviour
         Instance = this;
     }        
 
-    public List<Vector2?> FindPath(Vector2 startCell, Vector2 goalCell)
+    public List<Vector2> FindPath(Vector2 startCell, Vector2 goalCell)
     {
 
-        finalCellNodes = new Dictionary<Vector2?, CellNode>();
+        finalCellNodes = new Dictionary<Vector2, CellNode>();
         openNodes = new List<CellNode>();
         closedNodes = new List<CellNode>();
         interestNodes = new List<CellNode>();
@@ -118,14 +118,14 @@ public class DjikstrasPathfinding : MonoBehaviour
                                             CellNode pathOrigin = neighborCell2;
                                             pathCost += pathOrigin.gCost;
 
-                                            while (pathOrigin.parentCell != null)
+                                            while (pathOrigin.parentCell.x >= 0 || pathOrigin.parentCell.y >= 0)
                                             {
                                                 CellNode findParent = finalCellNodes[pathOrigin.parentCell];
                                                 findParent.gCost += pathCost;
                                                 pathOrigin = finalCellNodes[findParent.cell];   //Finds all the potential paths to the current neighbor
                                             }
 
-                                            if (pathOrigin.parentCell == null)
+                                            if (pathOrigin.parentCell.x < 0 || pathOrigin.parentCell.y < 0)
                                             {
                                                 potentialParentCosts.Add(neighborCell2.cell, pathCost);
                                             }
@@ -170,9 +170,9 @@ public class DjikstrasPathfinding : MonoBehaviour
         //Get final path
         if (goalNodeRef != null)
         {
-            List<Vector2?> finalPath = new List<Vector2?>();
+            List<Vector2> finalPath = new List<Vector2>();
             finalPath.Add(goalCell);
-            Vector2? parent = finalCellNodes[goalCell].parentCell;
+            Vector2 parent = finalCellNodes[goalCell].parentCell;
 
             while (!finalPath.Contains(startCell))
             {
@@ -247,7 +247,7 @@ public class DjikstrasPathfinding : MonoBehaviour
     {
         public Vector2 cell;
         public int gCost = int.MaxValue;
-        public Vector2? parentCell = null;
+        public Vector2 parentCell = new Vector2(-1, -1);    //Sentinel value, means empty
 
         public CellNode(Vector2 cell)
         {

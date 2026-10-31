@@ -7,8 +7,9 @@ public class LineOfSight : MonoBehaviour
     //This script mainly manages the transitions to the "Chase" state, as that transition is triggered when the player is in sight.
 
     BasicEnemy brain;
-    BasicEnemyChaseV2 chase;
+    //BasicEnemyChaseV2 chase;
 
+    [SerializeField] Transform wanderRange;
     [SerializeField] Transform origin;
     [SerializeField] Transform movePoint;
     Vector2 vectorDir;
@@ -22,7 +23,7 @@ public class LineOfSight : MonoBehaviour
     private void Start()
     {
         brain = GetComponent<BasicEnemy>();
-        chase = GetComponent<BasicEnemyChaseV2>();
+        //chase = GetComponent<BasicEnemyChaseV2>();
     }
 
     private void Update()
@@ -34,24 +35,28 @@ public class LineOfSight : MonoBehaviour
 
         if (xPosMovDif <= 0.05f && transform.position.y > movePoint.position.y)
         {
+            wanderRange.localPosition = new Vector2(-5, -1);
             origin.localPosition = Vector2.down/2;
             vectorDir = Vector2.down;
             facingDir = Direction.Down;
         }           
         if (xPosMovDif <= 0.05f && transform.position.y < movePoint.position.y)
         {
+            wanderRange.localPosition = new Vector2(5, 1);
             origin.localPosition = Vector2.up/2;
             vectorDir = Vector2.up;
             facingDir = Direction.Up;
         }            
         if (yPosMovDif <= 0.05f && transform.position.x > movePoint.position.x)
         {
+            wanderRange.localPosition = new Vector2(-1, 5);
             origin.localPosition = Vector2.left/2;
             vectorDir = Vector2.left;
             facingDir = Direction.Left;
         }           
         if (yPosMovDif <= 0.05f && transform.position.x < movePoint.position.x)
         {
+            wanderRange.localPosition = new Vector2(1, -5);
             origin.localPosition = Vector2.right/2;
             vectorDir = Vector2.right;
             facingDir = Direction.Right;
@@ -83,16 +88,16 @@ public class LineOfSight : MonoBehaviour
                 Debug.DrawRay(origin.position, vectorDir, Color.green);
 
                 //If enemy sees the player, request the chase state from the "brain" script.
-                if (brain.currentState == BasicEnemy.State.Roam)
+                if (brain.currentState != BasicEnemy.State.Chase)
                     brain.RequestChaseState();
 
                 //If the enemy's "memory state" is not "Recording", Switch to that, in order to record the player's path.
-                if (chase.memoryState != BasicEnemyChaseV2.MemState.Recording)
-                    chase.UpdateMemoryState(BasicEnemyChaseV2.MemState.Recording);
+                //if (chase.memoryState != BasicEnemyChaseV2.MemState.Recording)
+                   // chase.UpdateMemoryState(BasicEnemyChaseV2.MemState.Recording);
 
                 if (lostSightOfPlayer)
                 {
-                    chase.SpottedPlayer();
+                    //chase.SpottedPlayer();
                 }                    
 
                 lostSightOfPlayer = false;

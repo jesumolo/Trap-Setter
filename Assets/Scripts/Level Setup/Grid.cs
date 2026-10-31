@@ -75,10 +75,11 @@ public class Grid
     public int GetValue(int x, int y)
     {
         //make sure values for x and y are valid before setting value
-        if (x >= 0 && y >= 0 && x <= w && y <= h)
+        if (x >= 0 && y >= 0 && x < w && y < h)
         {
             return gridArr[x, y];
-        } else
+        } 
+        else
         {
             return default;
         }

@@ -8,8 +8,10 @@ using static System.Net.WebRequestMethods;
 
 public class BasicEnemyRoam : MonoBehaviour
 {
+    //OLD SCRIPT
+
     //References
-    [SerializeField] BasicEnemy brain;
+    /*[SerializeField] BasicEnemy brain;
     float speed;
     Transform movePoint;
 
@@ -129,5 +131,5 @@ public class BasicEnemyRoam : MonoBehaviour
 
         //If the above did not return, just return the enemy's current coordinates
         return brain.currentPosCoords;
-    }
+    }*/
 }

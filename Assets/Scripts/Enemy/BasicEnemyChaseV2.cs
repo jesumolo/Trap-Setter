@@ -11,8 +11,10 @@ using UnityEngine.Windows;
 
 public class BasicEnemyChaseV2 : MonoBehaviour
 {
+    //OLD SCRIPT
+
     //Components
-    [SerializeField] BasicEnemy brain;
+    /*[SerializeField] BasicEnemy brain;
     Transform movePoint;
     LineOfSight los;
 
@@ -628,4 +630,5 @@ public class BasicEnemyChaseV2 : MonoBehaviour
         Recording,
         NotRecording,
     }
+    */
 }

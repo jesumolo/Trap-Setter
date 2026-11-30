@@ -41,7 +41,7 @@ public class BasicEnemyChaseV3 : MonoBehaviour
             recalcPath = false;
         }
 
-        brain.FollowPath(pathToPlayer);   //Follow path
+        //brain.FollowPath(pathToPlayer);   //Follow path
 
         if (Vector3.Distance(brain.currentPosCoords, playerPos) <= 0.05f)  //When the enemy reaches their goal cell, clear the goalCell to repeat the process.
         {

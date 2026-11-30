@@ -81,7 +81,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 0}
+  - {fileID: 2100000, guid: cf2b6fa0e97ca4944940d36fc3fda972, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -383,6 +383,8 @@ MonoBehaviour:
   searchSpeed: 5
   movePoint: {fileID: 2877593338174591396}
   it: {fileID: 0}
+  currentPath: []
+  nextPath: []
   pathPointTargetIndex: 0
   currentPosCoords: {x: 0, y: 0}
   playerPosCoords: {x: 0, y: 0}
@@ -405,7 +407,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a977fd3f64f47b47a6ce02278dc299b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  rangeOrigin: {fileID: 2240805120749393856}
+  goalCell: {x: 0, y: 0}
+  nextGoalCell: {x: 0, y: 0}
+  pathToNextGoal: []
   xRange: 10
   yRange: 10
 --- !u!114 &8403363543889259718
@@ -446,17 +450,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cdaa4274e784a5747982a08025edabc1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  brain: {fileID: 8155980334117852218}
-  roamPathPoints:
-  - {x: 11, y: 5}
-  - {x: 8, y: 5}
-  - {x: 8, y: 3}
-  - {x: 3, y: 3}
-  - {x: 1, y: 5}
-  - {x: 1, y: 1}
-  - {x: 11, y: 1}
-  - {x: 11, y: 5}
-  currentTargetIndex: 0
 --- !u!114 &5820701601434031935
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -481,13 +474,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4def98c7dd9d8804ea423a074a23efa3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  brain: {fileID: 8155980334117852218}
-  memoryState: 0
-  returnToPath: 0
-  stopTrackingTime: 1
-  walls:
-    serializedVersion: 2
-    m_Bits: 64
 --- !u!114 &2877593339565479291
 MonoBehaviour:
   m_ObjectHideFlags: 0

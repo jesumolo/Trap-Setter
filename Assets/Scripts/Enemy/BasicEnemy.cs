@@ -32,8 +32,9 @@ public class BasicEnemy : MonoBehaviour
     private bool searching;
     public Transform movePoint;
     public IntentionTiles it;
-    [SerializeField] public List<Vector2> currentPath = null;
-    [SerializeField] public List<Vector2> nextPath = null;
+    [SerializeField] public LinkedList<Vector2> fullPath = new();
+    //[SerializeField] public List<Vector2> currentPath = null;
+    //[SerializeField] public List<Vector2> nextPath = null;
     public int pathPointTargetIndex;
 
     //This object's grid position
@@ -88,6 +89,38 @@ public class BasicEnemy : MonoBehaviour
             playerPosCoords = new Vector2(playerPosX, playerPosY);
         }
 
+        //Check if path needs to be extended
+        //We extend it when it hits 5 or less because the intention tiles always want to display 5 cells at a time.
+        while (fullPath.Count <= 5)
+        {
+            if (fullPath.Count > 0)
+            {
+                ExtendPath(fullPath.Last.Value);                
+            }
+            else
+            {
+                ExtendPath(currentPosCoords);
+            }    
+
+            String fpTxt = "";
+            LinkedListNode<Vector2> currentPathNode = fullPath.First;            
+
+            while (currentPathNode != null)
+            {
+                Vector2 cpnVal = currentPathNode.Value;
+                fpTxt += cpnVal.ToString() + " -> ";
+                currentPathNode = currentPathNode.Next;
+            }
+
+            Debug.Log("Path extended.");
+            Debug.Log("New Full Path: " + fpTxt);
+        }
+
+        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+        {
+            AdvancePath(fullPath);
+        }
+
         //Manage enemy speed based on state
         ChangeSpeed();
 
@@ -121,6 +154,7 @@ public class BasicEnemy : MonoBehaviour
             if (wsc.activeSelf)
                 wsc.SetActive(false);
         }
+
     }
 
     //This function handles state changes, and which scripts should be active based on the respective state.
@@ -138,10 +172,10 @@ public class BasicEnemy : MonoBehaviour
                 wander.enabled = true;
                 break;
             case State.Search:
-                search.enabled = true;
+                //search.enabled = true;
                 break;
             case State.Chase:
-                chase.enabled = true;
+                //chase.enabled = true;
                 break;
             case State.Idle:
                 los.enabled = false;
@@ -191,30 +225,55 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
-    public void UpdatePath(List<Vector2> path)
+    public void ExtendPath(Vector2 origin)
     {
-        currentPath = path;
-        Debug.Log("Calling UpdateTiles() with params (ARR W/ SIZE " + currentPath.Count.ToString() + ", " + pathPointTargetIndex + "");
-        it.UpdateTiles(currentPath, pathPointTargetIndex);
+        switch (currentState)
+        {
+            case (State.Wander):
+                //Call PathExtension by passing in the end of the current path as the origin
+                List<Vector2> subpath = wander.PathExtension(origin);
+
+                foreach (Vector2 c in subpath)
+                {
+                    fullPath.AddLast(c);
+                }
+
+                break;
+            case (State.Chase):
+                break;
+            case (State.Search):
+                break;
+        }
     }
 
-    public void FollowPath(List<Vector2> path)
+    //OLD?
+    public void UpdatePath(List<Vector2> path)
+    {
+        //currentPath = path;
+        //Debug.Log("Calling UpdateTiles() with params (ARR W/ SIZE " + currentPath.Count.ToString() + ", " + pathPointTargetIndex + "");
+        //it.UpdateTiles(currentPath, pathPointTargetIndex);
+    }
+
+    public void AdvancePath(LinkedList<Vector2> path)
     {
 
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
         {
             if (path != null)
             {
+                //Pop head of path when it is reached 
+                path.RemoveFirst();
 
-                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path[pathPointTargetIndex].x, (int)path[pathPointTargetIndex].y);
+                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path.First.Value.x, (int)path.First.Value.y);
                 movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
-                it.UpdateTiles(path, pathPointTargetIndex);
+                               
+                it.UpdateTiles(path);
 
-                if (pathPointTargetIndex < path.Count - 1)
+                /*if (pathPointTargetIndex < path.Count - 1)
                 {
                     pathPointTargetIndex++;
 
-                }
+                }*/
             }
             else
             {
@@ -231,7 +290,7 @@ public class BasicEnemy : MonoBehaviour
         {
             case (State.Wander):
                 wander.AssignNextGoalCell();
-                nextPath = wander.pathToNextGoal;
+                //nextPath = wander.pathToNextGoal;
                 break;
             case (State.Chase):
                 break;

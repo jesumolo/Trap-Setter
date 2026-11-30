@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class BasicEnemyWander : MonoBehaviour
 {
@@ -40,10 +41,10 @@ public class BasicEnemyWander : MonoBehaviour
     //TODO: Add behavior when an enemy reaches a dead end. "Turn" to find other wander points.
     private void Update()
     {
-        if (goalCell.x < 0 || goalCell.y < 0)   //If this enemy has no current goal cell
+        //OLD RECALC PATH SYSTEM
+        /*if (goalCell.x < 0 || goalCell.y < 0)   //If this enemy has no current goal cell
         {
             goalCell = ChooseGoalCell(los.facingDir);
-            //Debug.Log("New goal cell: " + goalCell.ToString());
             recalcPath = true;
         }
 
@@ -60,11 +61,12 @@ public class BasicEnemyWander : MonoBehaviour
             brain.pathPointTargetIndex = 0;
             brain.UpdatePath(pathToGoal);
             recalcPath = false;
-        }
+        }*/
 
-        brain.FollowPath(pathToGoal);   //Follow path
+        //brain.FollowPath(pathToGoal);   //Follow path. NOW MOVED TO BRAIN SCRIPT
 
-        if (Vector3.Distance(brain.currentPosCoords, goalCell) <= 0.05f)  //When the enemy reaches their goal cell, clear the goalCell to repeat the process.
+        //OLD RECALC PATH SYSTEM
+        /*if (Vector3.Distance(brain.currentPosCoords, goalCell) <= 0.05f)  //When the enemy reaches their goal cell, clear the goalCell to repeat the process.
         {
             if (nextGoalCell.x > -1 && nextGoalCell.y > -1)
             {
@@ -79,7 +81,7 @@ public class BasicEnemyWander : MonoBehaviour
             {
                 ClearGoalCell(out goalCell);
             }                
-        }
+        }*/
     }
 
     Vector2 ChooseGoalCell(Direction dir)
@@ -152,7 +154,25 @@ public class BasicEnemyWander : MonoBehaviour
             return new Vector2(-1, -1); //<- Temporary as well.This makes enemies stop at a dead end.
     }
 
-    public void AssignNextGoalCell()
+    public List<Vector2> PathExtension(Vector2 origin)
+    {
+        //Origin will be our "current goal cell" from which we calculate the path from
+
+        Vector2 gc = new Vector2(-1, -1);
+        while ((gc.x == origin.x && gc.y == origin.y) || (gc.x < 0 && gc.y < 0))
+        {
+            gc = ChooseGoalCell(los.facingDir);
+        }
+
+        List<Vector2> subpath = DjikstrasPathfinding.Instance.FindPath(origin, gc);
+
+        if (subpath != null)
+            return subpath;
+        else
+            return null;
+    }
+
+    public void AssignNextGoalCell()    //OLD
     {
         //Put this in a while loop so that it won't choose a cell that is less than 5 cells away
         //This makes it so that we will never have to have more than 1 "next goal cell" at a time

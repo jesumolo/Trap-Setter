@@ -10,6 +10,8 @@ public class IntentionTiles : MonoBehaviour
     //The point is for UpdateTiles to be called from different . All fire off when the enemy's path is updated, so that the display can stay up to date
     //On the enemy's current path for maximum accuracy. That is why the Update function will be designed that way.
 
+    Material mat;
+
     BasicEnemy brain;
 
     public const int visibleTiles = 5;
@@ -22,6 +24,7 @@ public class IntentionTiles : MonoBehaviour
     private void Start()
     {
         brain = transform.parent.GetComponent<MovePointStoreParent>().originalParent.GetComponent<BasicEnemy>();
+        mat = GetComponent<MeshRenderer>().material;
     }
 
     private void Update()
@@ -38,19 +41,25 @@ public class IntentionTiles : MonoBehaviour
         
     }
 
-    public void UpdateTiles(List<Vector2> path, int startIndex)
+    public void UpdateTiles(LinkedList<Vector2> path)
     {
         int j = 0;
-        int i2 = 1; //Iterator for nextPath index
-        List<Vector2> nextPath = new();
+        //int i2 = 1; //Iterator for nextPath index
+        //List<Vector2> nextPath = new();
 
-        for (int i = startIndex; i < startIndex + visibleTiles; i++)
+        LinkedListNode<Vector2> currentPathNode = path.First;
+        Vector2 cpnVal = currentPathNode.Value;
+
+        //i = 0; i < visibleTiles; i++
+        for (int i = 0; i < visibleTiles; i++)
         {
             if (i < path.Count && j < tilePositions.Length)
             {
-                tilePositions[j] = path[i];
+                tilePositions[j] = cpnVal;
+                currentPathNode = currentPathNode.Next;
+                cpnVal = currentPathNode.Value;
             }
-            else
+            /*else
             {
                 if (nextPath.Count <= 0)
                 {
@@ -61,7 +70,7 @@ public class IntentionTiles : MonoBehaviour
                 Debug.Log("There are only" + (path.Count - startIndex) + " tiles being displayed from the original path. Displaying cells from next path.");
                 tilePositions[j] = nextPath[i2];
                 i2++;
-            }
+            }*/
 
             j++;
         }
@@ -71,11 +80,13 @@ public class IntentionTiles : MonoBehaviour
 
     void DisplayIntentionTiles()
     {
+        Color c = Color.red;
         Mesh mesh = new Mesh();
 
         Vector3[] vertices = new Vector3[4 * visibleTiles];
         Vector2[] uv = new Vector2[4 * visibleTiles];
         int[] triangles = new int[6 * visibleTiles];
+        Color[] colors = new Color[4 * visibleTiles];
 
         for (int i = 0; i < visibleTiles; i++)
         {
@@ -104,12 +115,23 @@ public class IntentionTiles : MonoBehaviour
                 triangles[3 + (i * 6)] = 0 + (i * 4);
                 triangles[4 + (i * 6)] = 2 + (i * 4);
                 triangles[5 + (i * 6)] = 3 + (i * 4);
-            }            
+            }
+
+            if (i != 0)
+                c.a = 0.2f;
+            else
+                c.a = 0.6f;
+
+            for (int j = 0; j < 4; j++)
+            {
+                colors[(i * 4) + j] = c;
+            }
         }
 
         mesh.vertices = vertices;
         mesh.uv = uv;
         mesh.triangles = triangles;
+        mesh.colors = colors;
 
         GetComponent<MeshFilter>().mesh = mesh;
     }

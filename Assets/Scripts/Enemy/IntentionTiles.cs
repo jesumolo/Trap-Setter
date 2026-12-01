@@ -44,8 +44,6 @@ public class IntentionTiles : MonoBehaviour
     public void UpdateTiles(LinkedList<Vector2> path)
     {
         int j = 0;
-        //int i2 = 1; //Iterator for nextPath index
-        //List<Vector2> nextPath = new();
 
         LinkedListNode<Vector2> currentPathNode = path.First;
         Vector2 cpnVal = currentPathNode.Value;
@@ -59,18 +57,6 @@ public class IntentionTiles : MonoBehaviour
                 currentPathNode = currentPathNode.Next;
                 cpnVal = currentPathNode.Value;
             }
-            /*else
-            {
-                if (nextPath.Count <= 0)
-                {
-                    brain.AssignNextGoalCell();
-                    nextPath = brain.nextPath;
-                }
-
-                Debug.Log("There are only" + (path.Count - startIndex) + " tiles being displayed from the original path. Displaying cells from next path.");
-                tilePositions[j] = nextPath[i2];
-                i2++;
-            }*/
 
             j++;
         }

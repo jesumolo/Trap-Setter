@@ -33,9 +33,6 @@ public class BasicEnemy : MonoBehaviour
     public Transform movePoint;
     public IntentionTiles it;
     [SerializeField] public LinkedList<Vector2> fullPath = new();
-    //[SerializeField] public List<Vector2> currentPath = null;
-    //[SerializeField] public List<Vector2> nextPath = null;
-    public int pathPointTargetIndex;
 
     //This object's grid position
     public Vector2 currentPosCoords;
@@ -46,9 +43,6 @@ public class BasicEnemy : MonoBehaviour
     //UI
     [SerializeField] Image[] emotes = new Image[2];
     public bool chasingEmote, lostEmote, showEmote;
-
-    //For roam state
-    public int firstRoamTargetIndex = 1;
 
     void Start()
     {
@@ -246,14 +240,6 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
-    //OLD?
-    public void UpdatePath(List<Vector2> path)
-    {
-        //currentPath = path;
-        //Debug.Log("Calling UpdateTiles() with params (ARR W/ SIZE " + currentPath.Count.ToString() + ", " + pathPointTargetIndex + "");
-        //it.UpdateTiles(currentPath, pathPointTargetIndex);
-    }
-
     public void AdvancePath(LinkedList<Vector2> path)
     {
 
@@ -268,12 +254,6 @@ public class BasicEnemy : MonoBehaviour
                 movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
                                
                 it.UpdateTiles(path);
-
-                /*if (pathPointTargetIndex < path.Count - 1)
-                {
-                    pathPointTargetIndex++;
-
-                }*/
             }
             else
             {
@@ -281,21 +261,6 @@ public class BasicEnemy : MonoBehaviour
                 //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
             }
 
-        }
-    }
-
-    public void AssignNextGoalCell()
-    {
-        switch (currentState)
-        {
-            case (State.Wander):
-                wander.AssignNextGoalCell();
-                //nextPath = wander.pathToNextGoal;
-                break;
-            case (State.Chase):
-                break;
-            case (State.Search):
-                break;
         }
     }
 

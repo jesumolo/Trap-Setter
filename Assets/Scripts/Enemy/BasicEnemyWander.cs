@@ -8,20 +8,6 @@ public class BasicEnemyWander : MonoBehaviour
     BasicEnemy brain;
     LineOfSight los;
 
-    [SerializeField] Vector2 goalCell;
-
-    //The purpose of this variable is to be used when the path to the current goal cell has less than 5 cells in it. This is because we always want the
-    //intention tile display to display 5 tiles at a time. When the current path reaches 4 tiles or less, perform the following actions:
-    //Choose a new goal cell and assign it to nextGoalCell
-    //Find a path from goalCell to nextGoalCell.
-    //In the Intention Tile Display script, begin displaying the path to the nextGoalCell one by one to create a seamless effect
-    [SerializeField] Vector2 nextGoalCell;  
-
-    List<Vector2> pathToGoal = new();
-    [SerializeField] public List<Vector2> pathToNextGoal = new();
-    bool goalCellActive;
-    bool recalcPath;
-
     //ChooseGoalCell() Function
     [SerializeField] int xRange = 9;
     [SerializeField] int yRange = 9;
@@ -34,54 +20,13 @@ public class BasicEnemyWander : MonoBehaviour
 
     private void OnEnable()
     {
-        ClearGoalCell(out goalCell);
-        ClearGoalCell(out nextGoalCell);
+
     }
 
     //TODO: Add behavior when an enemy reaches a dead end. "Turn" to find other wander points.
     private void Update()
     {
-        //OLD RECALC PATH SYSTEM
-        /*if (goalCell.x < 0 || goalCell.y < 0)   //If this enemy has no current goal cell
-        {
-            goalCell = ChooseGoalCell(los.facingDir);
-            recalcPath = true;
-        }
 
-        if (recalcPath) //This will be true when the enemy needs to recalculate a path to the goal cell.
-        {
-            pathToGoal = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, goalCell);
-
-            if (pathToGoal == null) //If not path can be found to the current goal, clear the goalCell and return.
-            {
-                ClearGoalCell(out goalCell);
-                return;
-            }
-
-            brain.pathPointTargetIndex = 0;
-            brain.UpdatePath(pathToGoal);
-            recalcPath = false;
-        }*/
-
-        //brain.FollowPath(pathToGoal);   //Follow path. NOW MOVED TO BRAIN SCRIPT
-
-        //OLD RECALC PATH SYSTEM
-        /*if (Vector3.Distance(brain.currentPosCoords, goalCell) <= 0.05f)  //When the enemy reaches their goal cell, clear the goalCell to repeat the process.
-        {
-            if (nextGoalCell.x > -1 && nextGoalCell.y > -1)
-            {
-                goalCell = nextGoalCell;
-                ClearGoalCell(out nextGoalCell);
-                pathToNextGoal.Clear();
-
-                //Set recalc path to truen since there is a new goal cell
-                recalcPath = true;
-            }
-            else
-            {
-                ClearGoalCell(out goalCell);
-            }                
-        }*/
     }
 
     Vector2 ChooseGoalCell(Direction dir)
@@ -170,35 +115,5 @@ public class BasicEnemyWander : MonoBehaviour
             return subpath;
         else
             return null;
-    }
-
-    public void AssignNextGoalCell()    //OLD
-    {
-        //Put this in a while loop so that it won't choose a cell that is less than 5 cells away
-        //This makes it so that we will never have to have more than 1 "next goal cell" at a time
-        // (Surely this will cause some edge cases but those can be adressed then)
-
-        //Can we replace that 5 with it.visibleTiles?
-        while ((nextGoalCell.x == goalCell.x && nextGoalCell.y == goalCell.y) || pathToNextGoal.Count < 5 || (nextGoalCell.x < 0 && nextGoalCell.y < 0))
-        {
-            //Assign next goal cell
-            nextGoalCell = ChooseGoalCell(los.facingDir);
-
-            //Find next path
-            if (nextGoalCell.x >= 0 && nextGoalCell.y >= 0)
-            {
-                pathToNextGoal = DjikstrasPathfinding.Instance.FindPath(goalCell, nextGoalCell);
-            }               
-            else
-            {
-                Debug.LogWarning("Sorry, ChooseGoalCell wasn't able to find any cells to assign to nextGoalCell.");
-                break;
-            }               
-        }        
-    }
-
-    void ClearGoalCell(out Vector2 goalCell)
-    {
-        goalCell = new Vector2(-1, -1); //Sentinel value. Means goal cell is empty.
     }
 }

@@ -52,7 +52,7 @@ public class BasicEnemySearch : MonoBehaviour
                 return;
             }
 
-            brain.pathPointTargetIndex = 0;
+            //brain.pathPointTargetIndex = 0;
             recalcPath = false;
         }
 

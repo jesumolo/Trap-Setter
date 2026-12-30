@@ -6,46 +6,51 @@ public class BasicEnemyChaseV3 : MonoBehaviour
 {
     BasicEnemy brain;
 
-    Vector2 playerPos;
-    List<Vector2> pathToPlayer = new();
-    bool recalcPath;
+    Vector2 goalCell;
 
-    private void OnEnable()
+    private void Start()
     {
         brain = GetComponent<BasicEnemy>();
-
-        LevelSetup.grid.GetCoords(PlayerMovement.player.transform.position, out int playerPosX, out int playerPosY);
-        playerPos = new Vector2(playerPosX, playerPosY);
-        recalcPath = true;
     }
 
     private void Update()
     {
-        if (recalcPath) //This will be true when the enemy needs to recalculate a path to the goal cell.
+        if (goalCell != null)
         {
-            pathToPlayer = DjikstrasPathfinding.Instance.FindPath(brain.currentPosCoords, playerPos);
-
-            /*if (pathToGoal == null)                                   //What should we do if there is no path found during chase state?
+            if (Vector3.Distance(brain.currentPosCoords, goalCell) <= 0.05f)
             {
-                ClearGoalCell();
-                return;
-            }*/
-
-            //If the path contains the enemy's current position, remove it so they wont backtrack.
-            if (pathToPlayer.Contains(brain.currentPosCoords))
-            {
-                pathToPlayer.Remove(brain.currentPosCoords);
+                brain.RequestWanderState();
             }
-
-            brain.pathPointTargetIndex = 0;
-            recalcPath = false;
-        }
-
-        //brain.FollowPath(pathToPlayer);   //Follow path
-
-        if (Vector3.Distance(brain.currentPosCoords, playerPos) <= 0.05f)  //When the enemy reaches their goal cell, clear the goalCell to repeat the process.
-        {
-            brain.RequestSearchState();
         }
     }
+
+    Vector2 ChooseGoalCell(Vector2 origin, Vector2 dirVector)
+    {
+        goalCell = origin;
+
+        while (LevelSetup.grid.GetValue((int)goalCell.x, (int)goalCell.y) == 0)
+        {
+            goalCell += dirVector;
+        }
+
+        goalCell -= dirVector;
+
+        return goalCell;
+    }
+
+    public List<Vector2> PathExtension(Vector2 origin, Vector2 dirVector)
+    {
+        Vector2 goalCell = ChooseGoalCell(origin, dirVector);
+        Debug.Log("Chase state Goal Cell: " + goalCell.ToString());
+        List<Vector2> subpath = DjikstrasPathfinding.Instance.FindPath(origin, goalCell);
+
+        //If the subpath contains the origin cell, remove it so it won't repeat in the fullPath.
+        if (subpath[0] == origin)
+        {
+            subpath.RemoveAt(0);
+        }
+
+        return subpath;
+    }
+
 }

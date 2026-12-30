@@ -12,6 +12,7 @@ public class LineOfSight : MonoBehaviour
     [SerializeField] Transform wanderRange;
     [SerializeField] Transform origin;
     [SerializeField] Transform movePoint;
+    [SerializeField] float losLength = 14f;
     Vector2 vectorDir;
     public Direction facingDir;
 
@@ -77,7 +78,7 @@ public class LineOfSight : MonoBehaviour
 
     private void FixedUpdate()
     {
-        RaycastHit2D hit = Physics2D.Raycast(origin.position, vectorDir, Mathf.Infinity, visibleLayers);
+        RaycastHit2D hit = Physics2D.Raycast(origin.position, vectorDir, losLength, visibleLayers);
 
         if (hit.collider != null)
         {
@@ -114,5 +115,23 @@ public class LineOfSight : MonoBehaviour
                 }                
             }
         }       
+    }
+
+    public Vector2 GetOppositeDirVector(Direction dir)
+    {
+        switch (dir)
+        {
+            case Direction.Left:
+                return new Vector2(1, 0);
+            case Direction.Right:
+                return new Vector2(-1, 0);
+            case Direction.Up:
+                return new Vector2(0, -1);
+            case Direction.Down:
+                return new Vector2(0, 1);
+        }
+        
+        //Should never return this
+        return new Vector2(-1, -1);
     }
 }

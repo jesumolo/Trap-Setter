@@ -45,23 +45,32 @@ public class IntentionTiles : MonoBehaviour
     {
         int j = 0;
 
-        LinkedListNode<Vector2> currentPathNode = path.First;
-        Vector2 cpnVal = currentPathNode.Value;
+        LinkedListNode<Vector2> currentPathNode;
+        Vector2 cpnVal;
 
-        //i = 0; i < visibleTiles; i++
-        for (int i = 0; i < visibleTiles; i++)
+        if (path.Count > 0)
         {
-            if (i < path.Count && j < tilePositions.Length)
+            currentPathNode = path.First;
+            cpnVal = currentPathNode.Value;
+
+            //i = 0; i < visibleTiles; i++
+            for (int i = 0; i < visibleTiles; i++)
             {
-                tilePositions[j] = cpnVal;
-                currentPathNode = currentPathNode.Next;
-                cpnVal = currentPathNode.Value;
+                if (i < path.Count && j < tilePositions.Length)
+                {
+                    tilePositions[j] = cpnVal;
+                    currentPathNode = currentPathNode.Next;
+                    if (currentPathNode != null)
+                    {
+                        cpnVal = currentPathNode.Value;
+                    }
+                }
+
+                j++;
             }
 
-            j++;
+            tilesUpdated = true;
         }
-
-        tilesUpdated = true;
     }
 
     void DisplayIntentionTiles()

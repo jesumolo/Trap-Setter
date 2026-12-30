@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Windows;
 //using UnityEngine.UIElements;
 
 public class BasicEnemy : MonoBehaviour
@@ -33,9 +34,13 @@ public class BasicEnemy : MonoBehaviour
     public Transform movePoint;
     public IntentionTiles it;
     [SerializeField] public LinkedList<Vector2> fullPath = new();
+    [SerializeField] LayerMask walls;
 
     //This object's grid position
     public Vector2 currentPosCoords;
+
+    //Move point's grid position
+    private Vector2 movePointCoords;
 
     //Player data (Chase state)
     public Vector2 playerPosCoords;
@@ -76,6 +81,10 @@ public class BasicEnemy : MonoBehaviour
         LevelSetup.grid.GetCoords(transform.position, out int currentPosX, out int currentPosY);
         currentPosCoords = new Vector2(currentPosX, currentPosY);
 
+        //Move point grid position'
+        LevelSetup.grid.GetCoords(transform.position, out int mpCoordsX, out int mpCoordsY);
+        movePointCoords = new Vector2(mpCoordsX, mpCoordsY);
+
         //Player's grid position
         if (currentState == State.Chase)
         {
@@ -85,29 +94,47 @@ public class BasicEnemy : MonoBehaviour
 
         //Check if path needs to be extended
         //We extend it when it hits 5 or less because the intention tiles always want to display 5 cells at a time.
-        while (fullPath.Count <= 5)
+        if (currentState == State.Wander)
         {
-            if (fullPath.Count > 0)
+            while (fullPath.Count <= 5)
             {
-                ExtendPath(fullPath.Last.Value);                
+                if (fullPath.Count > 0)
+                {
+                    if (!ExtendPath(fullPath.Last.Value))
+                    {
+                        Debug.LogWarning("Path not extended! Exiting loop.");
+                        break;  //This is what happens when the path is not able to be extended
+                                //Temporarily we will just break the loop
+                    }
+                }
+                else
+                {
+                    if (!ExtendPath(currentPosCoords))
+                    {
+                        Debug.LogWarning("Path not extended! Exiting loop.");
+                        break;  //This is what happens when the path is not able to be extended
+                                //Temporarily we will just break the loop
+                    }
+                }
+
+                String fpTxt = "";
+                LinkedListNode<Vector2> currentPathNode = fullPath.First;
+
+                while (currentPathNode != null)
+                {
+                    Vector2 cpnVal = currentPathNode.Value;
+                    fpTxt += cpnVal.ToString() + " -> ";
+                    currentPathNode = currentPathNode.Next;
+                }
+
+                Debug.Log("Path extended.");
+                Debug.Log("New Full Path: " + fpTxt);
             }
-            else
-            {
-                ExtendPath(currentPosCoords);
-            }    
+        }
 
-            String fpTxt = "";
-            LinkedListNode<Vector2> currentPathNode = fullPath.First;            
-
-            while (currentPathNode != null)
-            {
-                Vector2 cpnVal = currentPathNode.Value;
-                fpTxt += cpnVal.ToString() + " -> ";
-                currentPathNode = currentPathNode.Next;
-            }
-
-            Debug.Log("Path extended.");
-            Debug.Log("New Full Path: " + fpTxt);
+        if (currentState == State.Chase && fullPath.Count <= 0)
+        {
+            ExtendPath(currentPosCoords);
         }
 
         if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
@@ -169,7 +196,7 @@ public class BasicEnemy : MonoBehaviour
                 //search.enabled = true;
                 break;
             case State.Chase:
-                //chase.enabled = true;
+                chase.enabled = true;
                 break;
             case State.Idle:
                 los.enabled = false;
@@ -188,12 +215,16 @@ public class BasicEnemy : MonoBehaviour
     //Transition to wander state.
     public void RequestWanderState()
     {
+        fullPath.Clear();
+
         UpdateState(State.Wander);
     }
 
     //Transition to chase state.
     public void RequestChaseState()
     {
+        fullPath.Clear();
+
         UpdateState(State.Chase);
     }
 
@@ -219,48 +250,107 @@ public class BasicEnemy : MonoBehaviour
         }
     }
 
-    public void ExtendPath(Vector2 origin)
+    public bool ExtendPath(Vector2 origin)
     {
         switch (currentState)
         {
             case (State.Wander):
                 //Call PathExtension by passing in the end of the current path as the origin
-                List<Vector2> subpath = wander.PathExtension(origin);
+                //Also need to get the previous cell of fullPath to determine the direction the enemy
+                //will be facing
+
+                Vector2 prevCell;
+
+                if (fullPath.Count > 1)
+                    prevCell = fullPath.Last.Previous.Value;
+                else
+                    prevCell = currentPosCoords + new Vector2(0, 1);    //Facing down by default
+
+                Vector2 dirVector = origin - prevCell;
+
+                List<Vector2> subpath = wander.PathExtension(origin, dirVector);
+
+                if (subpath == null || subpath.Count == 0)
+                {
+                    return false;   //Temporary? Returns false if path cannot be extended
+                }                   
 
                 foreach (Vector2 c in subpath)
+                {
+                    /*if (c == subpath[0] && c == origin)
+                    {
+                        continue;
+                    }*/
+
+                    fullPath.AddLast(c);
+                }
+
+                return true;
+
+            case (State.Chase):
+
+                Vector2 dir = playerPosCoords - currentPosCoords;
+                dir.Normalize();
+
+                List<Vector2> sp = chase.PathExtension(currentPosCoords, dir);
+
+                if (sp == null || sp.Count == 0)
+                {
+                    return false;   //Temporary? Returns false if path cannot be extended
+                }
+
+                foreach (Vector2 c in sp)
                 {
                     fullPath.AddLast(c);
                 }
 
-                break;
-            case (State.Chase):
-                break;
+                return true;
+
             case (State.Search):
-                break;
+
+            default:
+                return false;   //Temp
         }
     }
 
     public void AdvancePath(LinkedList<Vector2> path)
     {
-
-        if (Vector3.Distance(transform.position, movePoint.position) <= 0.05f)
+        if (path != null)
         {
-            if (path != null)
+            //Pop head of path when it is reached
+            if (Vector3.Distance(movePointCoords, fullPath.First()) <= 0.05f)
             {
-                //Pop head of path when it is reached 
                 path.RemoveFirst();
+            }            
 
-                Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path.First.Value.x, (int)path.First.Value.y);
-                movePoint.position = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
-                               
-                it.UpdateTiles(path);
+            Vector2 mpCoords = LevelSetup.grid.GetWorldPos((int)path.First.Value.x, (int)path.First.Value.y);
+            Vector2 mpNextPos = new Vector2(mpCoords.x + LevelSetup.grid.cellSize / 2, mpCoords.y + LevelSetup.grid.cellSize / 2);
+
+            if (!Physics2D.OverlapCircle(mpNextPos, 0.2f, walls))
+            {
+                movePoint.position = mpNextPos;
             }
             else
             {
-                //Debug.Log("No path found.");
-                //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
-            }
+                if (currentState == State.Wander)
+                    fullPath.Clear();
 
+                if (currentState == State.Chase)
+                    RequestWanderState();
+            }
+                                               
+            it.UpdateTiles(path);
+
+            if (Physics2D.OverlapCircle(movePoint.position, 0.2f, walls))
+            {
+                Debug.Log("Bumped into wall");
+                fullPath.Clear();
+            }
+        }
+        else
+        {
+            //Debug.Log("No path found.");
+            //This means the goal node is unreachable. Here the enemy would need to find a new goal node.
         }
     }
 

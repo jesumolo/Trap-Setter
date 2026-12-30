@@ -29,7 +29,7 @@ public class Grid
         {
             for (int y = 0; y < gridArr.GetLength(1); y++)  //cycle through second dimension of array (height)
             {
-                debugTextArr[x, y] = UtilsClass.CreateWorldText(gridArr[x, y].ToString(), null, GetWorldPos(x, y) + new Vector3(cellSize, cellSize) * 0.5f, 10, Color.white, TextAnchor.MiddleCenter);
+                //debugTextArr[x, y] = UtilsClass.CreateWorldText(gridArr[x, y].ToString(), null, GetWorldPos(x, y) + new Vector3(cellSize, cellSize) * 0.5f, 10, Color.white, TextAnchor.MiddleCenter);
 
                 //Drawing a visual gizmo to visualize grid
                 Debug.DrawLine(GetWorldPos(x, y), GetWorldPos(x, y + 1), Color.white, 100f);   //Draw vertical line on the left
@@ -60,7 +60,7 @@ public class Grid
         if (x >= 0 && y >= 0 && x <= w && y <= h)
         {
             gridArr[x, y] = val;
-            debugTextArr[x, y].text = gridArr[x, y].ToString();
+            //debugTextArr[x, y].text = gridArr[x, y].ToString();
         } 
         //When setting a value, x-value goes from right to left, y-value goes from bottom to top. Starting at 0.
     }

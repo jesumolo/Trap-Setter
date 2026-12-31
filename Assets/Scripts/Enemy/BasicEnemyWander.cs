@@ -34,24 +34,24 @@ public class BasicEnemyWander : MonoBehaviour
     }
 
     //Allows us to call this function without using the last 2 parameters that are only needed for recursion
-    Vector2 ChooseGoalCell(Vector2 origin, Vector2 dirVector, List<Vector2> excludeCells)
+    Vector2 ChooseGoalCell(Vector2 origin, Vector2 dirVector, List<Vector2> excludeCells, HashSet<Vector2> reachableCells)
     {
-        return ChooseGoalCell(brain.currentPosCoords, dirVector, excludeCells, dirVectorRef);
+        return ChooseGoalCell(brain.currentPosCoords, dirVector, excludeCells, dirVectorRef, reachableCells);
     }
 
     //Take in the directions left to check
-    Vector2 ChooseGoalCell(Vector2 origin, Vector2 dirVector, List<Vector2> excludeCells, List<Vector2> dirsToCheck)
+    Vector2 ChooseGoalCell(Vector2 origin, Vector2 dirVector, List<Vector2> excludeCells, List<Vector2> dirsToCheck, HashSet<Vector2> reachableCells)
     {
         //Base case (when dirsToCheck array is empty) return empty vector2
         if (dirsToCheck.Count <= 0)
         {
             Debug.Log("No possible goal cells found!");
-            return new Vector2(-1, -1);
+            return origin;
         }
 
         //Vector2 currentPos = brain.currentPosCoords;
         Vector2 cellToCheck = new Vector2(-1, -1);
-        List<Vector2> allWalkableCells = new();
+        List<Vector2> candidateCells = new();
 
         //Make sure we round up for this value
         float dec = (float)xRange / 2;
@@ -81,15 +81,10 @@ public class BasicEnemyWander : MonoBehaviour
                         break;
                 }
 
-                //Check if the current cell exists in the grid
-                if (cellToCheck.x >= 0 && cellToCheck.y >= 0 && cellToCheck.x < LevelSetup.grid.w && cellToCheck.y < LevelSetup.grid.h)
+                //Check if the current cell can have a viable path to it
+                if (reachableCells.Contains(cellToCheck))
                 {
-                    //If it is in the grid, check if it is walkable
-                    if (LevelSetup.grid.GetValue((int)cellToCheck.x, (int)cellToCheck.y) == 0)
-                    {
-                        //If it is walkable, add to walkable cells
-                        allWalkableCells.Add(new Vector2(cellToCheck.x, cellToCheck.y));
-                    }
+                    candidateCells.Add(new Vector2(cellToCheck.x, cellToCheck.y));
                 }
             }
         }
@@ -97,9 +92,9 @@ public class BasicEnemyWander : MonoBehaviour
         //Don't allow the enemy to explore teleport points. Maybe let them in the future, this is easier for right now.
         foreach (Vector2 telePt in GameManager.Instance.teleportPointCoords)
         {
-            if (allWalkableCells.Contains(telePt))
+            if (candidateCells.Contains(telePt))
             {
-                allWalkableCells.Remove(telePt);
+                candidateCells.Remove(telePt);
             }
         }
 
@@ -108,9 +103,9 @@ public class BasicEnemyWander : MonoBehaviour
         {
             foreach (Vector2 c in excludeCells)
             {
-                if (allWalkableCells.Contains(c))
+                if (candidateCells.Contains(c))
                 {
-                    allWalkableCells.Remove(c);
+                    candidateCells.Remove(c);
                 }
             }
         }
@@ -121,14 +116,14 @@ public class BasicEnemyWander : MonoBehaviour
         int randIndex = -1;
 
         //Choose a random cell from the walkable cells pool.
-        if (allWalkableCells.Count > 0)
+        if (candidateCells.Count > 0)
         {
-            randIndex = Random.Range(0, allWalkableCells.Count);
+            randIndex = Random.Range(0, candidateCells.Count);
         }
 
         //If a valid goal cell was chosen, return it.
         if (randIndex >= 0)
-            return allWalkableCells[randIndex];
+            return candidateCells[randIndex];
         else
         {
             //Otherwise, check other available directions
@@ -158,7 +153,7 @@ public class BasicEnemyWander : MonoBehaviour
 
             //Recursively call the function with the new direction, and pass in the modified dirsToCheckArray
             Debug.Log("No goal cells found in " + dirVector.ToString() + "direction. Now checking " + nextDir.ToString());
-            return ChooseGoalCell(origin, nextDir, excludeCells, dirsToCheck);
+            return ChooseGoalCell(origin, nextDir, excludeCells, dirsToCheck, reachableCells);
         }
     }
 
@@ -173,11 +168,14 @@ public class BasicEnemyWander : MonoBehaviour
         List<Vector2> excludeList = new();
         excludeList.Add(origin);
 
+        //Get all the cells that the enemy can find a viable path to
+        HashSet<Vector2> reachableCells = GetReachableCells(origin);
+
         for (int i = 0; i < 10; i++)
         {
-            gc = ChooseGoalCell(origin, dirVector, excludeList);
+            gc = ChooseGoalCell(origin, dirVector, excludeList, reachableCells);
 
-            if (gc.x < 0 && gc.y < 0)
+            if (gc.Equals(origin))
             {
                 //Temporary. Breaks loop if no goal can be found.
                 break;
@@ -219,6 +217,52 @@ public class BasicEnemyWander : MonoBehaviour
         return subpathBackup;
     }
 
+    private HashSet<Vector2> GetReachableCells(Vector2 origin)
+    {
+        HashSet<Vector2> reachableCells = new();
+        Queue<Vector2> q = new();
+        Vector2[] dirs = { Vector2.up, Vector2.down, Vector2.left, Vector2.right };
+
+        reachableCells.Add(origin);
+        q.Enqueue(origin);
+
+        //This loop does a BFS flood fill to find all the cells that can be reached through a viable path from the origin
+        while (q.Count > 0)
+        {
+            Vector2 curr = q.Dequeue();
+
+            foreach (Vector2 dir in dirs)
+            {
+                Vector2 next = curr + dir;
+
+                //If the next coordinates do not exist in grid, check next direction
+                if (next.x < 0 || next.y < 0 || next.x >= LevelSetup.grid.w || next.y >= LevelSetup.grid.h)
+                {
+                    continue;
+                }
+
+                //If the next cell is not walkable at all, check next direction
+                if (LevelSetup.grid.GetValue((int)next.x, (int)next.y) != 0)
+                {
+                    continue;
+                }
+
+                //Skip cells already visited
+                if (reachableCells.Contains(next))
+                {
+                    continue;
+                }
+
+                //If BFS can reach the next cell, it means that it did not run into a wall while trying to reach it
+                //This means it is a cell that should have a viable path to it. Add to Hash Set.
+                reachableCells.Add(next);
+                q.Enqueue(next);
+            }
+        }
+
+        return reachableCells;
+    }
+    
     void ClearGoalCell(out Vector2 goalCell)
     {
         goalCell = new Vector2(-1, -1); //Sentinel value. Means goal cell is empty.
